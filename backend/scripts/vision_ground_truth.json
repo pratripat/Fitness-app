@@ -1,0 +1,41 @@
+[
+  {
+    "id": "chicken-rice-bowl",
+    "fixture": "mock",
+    "description": "Single bowl: grilled chicken breast (~150g), brown rice (~1 cup), steamed broccoli.",
+    "expected": {
+      "items": [
+        { "name": "grilled chicken breast", "calories": 250, "protein": 35, "carbs": 0, "fat": 8 },
+        { "name": "brown rice", "calories": 220, "protein": 5, "carbs": 45, "fat": 2 },
+        { "name": "broccoli", "calories": 30, "protein": 2, "carbs": 6, "fat": 0 }
+      ],
+      "totals": { "calories": 500, "protein": 42, "carbs": 51, "fat": 10 }
+    }
+  },
+  {
+    "id": "oatmeal-breakfast",
+    "fixture": "mock",
+    "description": "Bowl of oatmeal (~40g dry) topped with sliced banana and a drizzle of honey.",
+    "expected": {
+      "items": [
+        { "name": "oatmeal", "calories": 150, "protein": 5, "carbs": 27, "fat": 3 },
+        { "name": "banana", "calories": 105, "protein": 1, "carbs": 27, "fat": 0 },
+        { "name": "honey", "calories": 60, "protein": 0, "carbs": 17, "fat": 0 }
+      ],
+      "totals": { "calories": 315, "protein": 6, "carbs": 71, "fat": 3 }
+    }
+  },
+  {
+    "id": "salad-avocado",
+    "fixture": "mock",
+    "description": "Mixed green salad with half an avocado, cherry tomatoes, grilled salmon fillet (~120g).",
+    "expected": {
+      "items": [
+        { "name": "mixed greens", "calories": 15, "protein": 1, "carbs": 3, "fat": 0 },
+        { "name": "avocado", "calories": 120, "protein": 1, "carbs": 6, "fat": 11 },
+        { "name": "grilled salmon", "calories": 280, "protein": 30, "carbs": 0, "fat": 17 }
+      ],
+      "totals": { "calories": 415, "protein": 32, "carbs": 9, "fat": 28 }
+    }
+  }
+]

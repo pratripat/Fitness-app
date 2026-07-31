@@ -1,0 +1,15 @@
+node_modules/
+backend/uploads/
+backend/uploads_test/
+frontend/build/
+frontend/.dart_tool/
+frontend/.flutter-plugins-dependencies
+frontend/.flutter-plugins
+*.log
+dump.rdb
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.DS_Store
