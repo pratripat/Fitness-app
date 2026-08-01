@@ -1,0 +1,148 @@
+===============================================================================
+FitTrack AI - Build Report
+===============================================================================
+Date: 2026-08-01
+Repo: FitnessApp  (commit d473e5a)
+
+===============================================================================
+1. SUMMARY
+===============================================================================
+FitTrack AI is a full-stack fitness app built across 6 phases. It lets a user
+photograph meals and get AI macro estimates, log workouts, receive real-time
+lift-form coaching from on-device pose estimation, and read unified daily/weekly
+AI overviews that reason across all three data types.
+
+Everything in phases 0-6 is implemented, tested, and committed. The backend and
+mobile app were verified end-to-end on an Android emulator, including real calls
+to a local Ollama LLM.
+
+===============================================================================
+2. TECH STACK
+===============================================================================
+- Mobile:       Flutter (Android-first), MediaPipe Pose via google_mlkit_pose_detection
+                (fully on-device), flutter_tts for voice cues.
+- Backend:      Node.js + Express + MongoDB (Mongoose), JWT auth.
+- Queues:       Redis + BullMQ - "fittrack-photo" and "fittrack-overview" workers.
+- AI (vision):  Gemini Flash 2.0 (default), Groq supported, "mock" for tests/demos.
+- AI (text):    Local Ollama llama3.1:latest via the OpenAI-compatible API; any
+                OpenAI-compatible endpoint works by swapping config.
+- Data model:   One unified DailyLog per day aggregating macro/workout/form refs.
+
+===============================================================================
+3. FEATURES
+===============================================================================
+1. Macro tracking   - photo a meal -> vision LLM estimates items + macros ->
+                      editable confirmation screen -> saved to daily log.
+                      Goals screen with daily totals vs targets.
+2. Workout logging  - full CRUD for workout sessions with exercises and sets
+                      (weight, reps, rest, RPE).
+3. AI form coach    - 6 lifts (squat, deadlift, bench press, overhead press,
+                      barbell row, bicep curl). Live pose analysis, rep counting,
+                      deviation detection, per-rep quality rating, voice cues,
+                      periodic LLM coaching notes.
+4. AI overview      - unified daily/weekly insights across macros + workouts +
+                      form, cached per (user, type, scope, day).
+
+===============================================================================
+4. PHASE-BY-PHASE STATUS
+===============================================================================
+Phase 0 - Scaffold (DONE)
+    Backend: Express app, MongoDB connection, Redis queues, JWT auth
+    (signup/login/me/updateProfile), health endpoint, BullMQ test job.
+    Flutter: auth screens, backend health check, API client.
+    Verified: signup/login from the app, health check, queue smoke test.
+
+Phase 1 - Pose estimation spike (DONE)
+    MLKit pose detector, rule engine for 6 exercises, valley-detection rep
+    tracker, synthetic pose generator, TTS service.
+    Verified on emulator via Simulate mode: a squat session produced 3 reps,
+    ratings [warning, bad, warning], deviations (knees_too_far_forward,
+    torso_lean_forward, not_deep_enough), saved to backend with an LLM coaching
+    line from real local Ollama.
+    Honest gap: real-camera pose accuracy still needs a physical device. See
+    docs/demo_readiness.md.
+
+Phase 2 - Macro tracking (DONE)
+    Photo upload -> BullMQ photo worker -> vision provider -> items/totals ->
+    user confirmation/edit -> saved. Goals UI + diet overview.
+
+Phase 3 - Workout logging (DONE)
+    Backend CRUD + Flutter workout home/edit screens.
+
+Phase 4 - Form correction full scope (DONE)
+    Rule engine extended to 6 exercises, LLM coaching endpoint, TTS integration.
+    Validated with real Ollama coaching text persisted in the form session.
+
+Phase 5 - Unified AI overview (DONE)
+    Cached daily/weekly overviews (scopes: combined/macro/workout/form).
+    Validated with real Ollama (1,182 chars, model llama3.1:latest).
+
+Phase 6 - Tests & eval (DONE)
+    Backend: 29 tests / 6 suites, all pass.
+    Flutter: 19 tests, all pass. flutter analyze: no issues.
+    Vision eval harness + ground-truth set: backend/scripts/evalVision.js and
+    backend/scripts/vision_ground_truth.json.
+
+===============================================================================
+5. VALIDATION RESULTS
+===============================================================================
+Backend API tests   : 29/29 pass  (auth, macro, workout, form, overview, dailyLog)
+Flutter tests       : 19/19 pass  (rule_engine 15, widgets 4)
+flutter analyze     : No issues found
+APK                 : debug APK built and installed on emulator-5554
+E2E (emulator)      : signup -> dashboard -> macro screen -> form coach -> live
+                      form session (simulate) -> session + LLM coaching saved
+LLM (real Ollama)   : overview + form coaching generated by llama3.1:latest
+Vision eval (mock)  : harness runs; mean calorie error 26.4% against the mock
+                      fixture set (mock returns a single canned meal, so cases
+                      that do not match it score high - expected).
+
+===============================================================================
+6. WHAT IS END-TO-END vs STUBBED
+===============================================================================
+End-to-end (verified):
+  - Auth, health check, dashboard, macro flow with mock vision, workout CRUD,
+    form coach with simulate mode, unified overview with real Ollama, BullMQ
+    workers, unified DailyLog persistence.
+Stubbed / needs hardware or API key:
+  - Real-camera pose estimation (MLKit compiles; pipeline exercised via
+    simulate; requires a physical phone for true validation).
+  - Real vision photo analysis (needs GEMINI_API_KEY or GROQ_API_KEY;
+    VISION_PROVIDER=mock is the no-key fallback).
+  - Rule-engine thresholds are kinesiology-reference heuristics, unit-tested
+    against synthetic sequences, not tuned on real capture.
+
+===============================================================================
+7. KEY DESIGN DECISIONS
+===============================================================================
+See docs/decisions.md and docs/schema.md for full detail.
+  - Unified DailyLog aggregation so overviews are one query per day.
+  - User-corrected values win: correctedTotals overrides LLM estimates.
+  - Provider-agnostic AI: swap providers via config, never code.
+  - Local Ollama by default for privacy + OpenAI-compatible swapping.
+  - Gemini Flash default vision (best free tier + native JSON mode).
+  - BullMQ queue names cannot contain ":" -> fittrack-photo / fittrack-overview.
+
+===============================================================================
+8. HOW TO RUN
+===============================================================================
+On a fresh machine, from the repo root:
+
+    ./run.sh
+
+The script installs missing prerequisites (Node, MongoDB, Redis, Ollama,
+Flutter, Android SDK command-line tools), pulls the Ollama model, starts
+MongoDB/Redis/Ollama, installs backend deps, starts the backend on :4000, then
+builds and runs the Flutter app.
+
+Manual path: see docs/RUNNING.md.
+
+===============================================================================
+9. REPO LAYOUT
+===============================================================================
+backend/    Express + MongoDB + BullMQ API, workers, tests, eval scripts
+frontend/   Flutter app (lib/, test/)
+docs/       schema.md, decisions.md, demo_readiness.md, RUNNING.md, REPORT.txt
+README.md   overview
+run.sh      one-shot setup + run script
+===============================================================================

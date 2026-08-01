@@ -4,6 +4,19 @@ A full-stack fitness app that logs meals from photos, tracks workouts, coaches y
 lift form in real time with on-device pose estimation, and ties it all together
 with a local-LLM-powered daily/weekly overview.
 
+## Quick start
+
+On a fresh machine, one command installs every dependency (Node, MongoDB, Redis,
+Ollama, Flutter, Android SDK), starts the infra + backend, and runs the app:
+
+```bash
+./run.sh            # full stack
+./run.sh --backend-only    # infra + API only, no Flutter
+./run.sh --skip-android    # use an existing Android SDK
+```
+
+Full build report: `docs/REPORT.txt`.
+
 ## Stack
 
 - **Mobile**: Flutter (Android-first). MediaPipe Pose (via `google_mlkit_pose_detection`)
@@ -29,13 +42,15 @@ with a local-LLM-powered daily/weekly overview.
 ## Repo layout
 
 ```
-backend/   Express + MongoDB + BullMQ API, workers, tests
+backend/   Express + MongoDB + BullMQ API, workers, tests, eval scripts
 frontend/  Flutter app (lib/, test/)
-docs/      schema.md, decisions.md, demo_readiness.md, RUNNING.md
+docs/      schema.md, decisions.md, demo_readiness.md, RUNNING.md, REPORT.txt
+run.sh     one-shot setup + run script
 ```
 
-See `docs/RUNNING.md` to run the whole stack, `docs/schema.md` for the data model,
-and `docs/decisions.md` for AI provider choices.
+See `docs/RUNNING.md` for the manual run path, `docs/schema.md` for the data model,
+`docs/decisions.md` for AI provider choices, and `docs/REPORT.txt` for the full
+phase-by-phase build report.
 
 ## Tests & eval
 

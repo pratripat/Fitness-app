@@ -1,4 +1,5 @@
 node_modules/
+data/
 backend/uploads/
 backend/uploads_test/
 frontend/build/
