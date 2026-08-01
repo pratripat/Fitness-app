@@ -69,6 +69,45 @@ prepend_path() {
   done
 }
 
+# Find an existing Android SDK before deciding to install one.
+detect_android_sdk() {
+  [ -d "$ANDROID_HOME/platform-tools" ] && return 0
+  for cand in "$HOME/Android/Sdk" /usr/local/android-sdk /opt/android-sdk; do
+    if [ -d "$cand/platform-tools" ]; then
+      export ANDROID_HOME="$cand" ANDROID_SDK_ROOT="$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Ensure an Android device/emulator is connected; if not, boot the first AVD.
+ensure_device() {
+  if adb devices | grep -qE "^[a-zA-Z0-9._-]+\s+device"; then
+    log "connected device: $(adb devices | grep -E '^[a-zA-Z0-9._-]+\s+device' | head -1 | cut -f1)"
+    return 0
+  fi
+  log "no device connected; looking for an available emulator (AVD)..."
+  local emu
+  emu="$(flutter emulators 2>/dev/null | grep -E '•.*(android|google)' | head -1 | awk '{print $1}')"
+  if [ -z "$emu" ]; then
+    return 1
+  fi
+  log "booting emulator: $emu"
+  flutter emulators --launch "$emu" >/dev/null 2>&1 || true
+  adb wait-for-device 2>/dev/null || true
+  for _ in $(seq 1 60); do
+    if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+      ok "emulator booted: $emu"
+      sleep 2
+      return 0
+    fi
+    sleep 2
+  done
+  warn "emulator did not report boot_completed in time; continuing anyway"
+  return 0
+}
+
 sudo_maybe() {
   if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
 }
@@ -176,8 +215,8 @@ if [ "$MODE" = "full" ]; then
   log "flutter: $(flutter --version 2>/dev/null | head -1)"
   flutter config --no-analytics >/dev/null 2>&1 || true
 
-  if [ "$SKIP_ANDROID" -eq 0 ] && [ ! -d "$ANDROID_HOME/platform-tools" ]; then
-    log "installing Android SDK command-line tools into $ANDROID_HOME..."
+  if [ "$SKIP_ANDROID" -eq 0 ] && ! detect_android_sdk; then
+    log "no Android SDK found; installing command-line tools into $ANDROID_HOME..."
     if ! have java; then
       log "installing JDK 17..."
       sudo_maybe apt-get install -y openjdk-17-jdk >/dev/null
@@ -279,8 +318,23 @@ if [ "$SKIP_ANDROID" -eq 0 ]; then
   adb start-server >/dev/null 2>&1 || true
 fi
 
-log "launching Flutter app (emulator/device must be connected; flutter devices to list)..."
-flutter run
+if ! ensure_device; then
+  warn "no Android device or emulator (AVD) is available on this machine."
+  warn "options:"
+  warn "  - create an AVD:  flutter emulators --create [--name xyz]"
+  warn "  - connect a device over USB/ADB"
+  warn "  - run only infra + API:  ./run.sh --backend-only"
+  warn "  - run the web build instead: cd frontend && flutter run -d chrome"
+  die "no device available"
+fi
+
+FLUTTER_DEVICE=""
+if [ "$(adb devices | grep -cE '^[a-zA-Z0-9._-]+\s+device')" -eq 1 ]; then
+  FLUTTER_DEVICE="-d $(adb devices | grep -E '^[a-zA-Z0-9._-]+\s+device' | head -1 | cut -f1)"
+fi
+
+log "launching Flutter app on Android device/emulator..."
+flutter run $FLUTTER_DEVICE
 
 # ---------------------------------------------------------------------------
 # 12. Teardown
