@@ -3,11 +3,13 @@ import { parseJsonLlm } from '../llm/client.js';
 /**
  * Vision provider factory.
  *
- * Choice documented in /docs/decisions.md: Gemini Flash is the default because
- * it offers the most generous free tier for vision among hosted providers and
- * its response is reliably structured JSON. Groq is supported as an
- * alternative (OpenAI-compatible chat endpoint, also free tier) — swap via
- * VISION_PROVIDER=groq.
+ * Choice documented in /docs/decisions.md: Gemini is the default for vision
+ * because the 18-photo real eval showed it clearly more accurate than Groq's
+ * qwen vision model (mean calorie error 73% vs 96%, ~13x faster) — see
+ * docs/REPORT_v3.txt. Note the 2.x flash models are unavailable to new free
+ * accounts (404) and gemini-3.5-flash is capped at 20 req/day on free tier;
+ * gemini-3.1-flash-lite is the recommended default. Groq is supported as an
+ * alternative (OpenAI-compatible chat endpoint) via VISION_PROVIDER=groq.
  */
 export function createVisionClient(ctx = {}) {
   const provider = (ctx?.vision?.provider || process.env.VISION_PROVIDER || 'gemini').toLowerCase();
@@ -47,7 +49,7 @@ class MockVisionClient {
 class GeminiVisionClient {
   constructor(ctx) {
     this.apiKey = ctx?.vision?.apiKey || process.env.GEMINI_API_KEY;
-    this.model = ctx?.vision?.model || process.env.GEMINI_VISION_MODEL || 'gemini-2.0-flash';
+    this.model = ctx?.vision?.model || process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite';
     this.name = `gemini:${this.model}`;
   }
 

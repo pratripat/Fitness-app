@@ -2,18 +2,22 @@
 
 A full-stack fitness app that logs meals from photos, tracks workouts, coaches your
 lift form in real time with on-device pose estimation, and ties it all together
-with a local-LLM-powered daily/weekly overview.
+with an AI-powered daily/weekly overview.
 
 ## Quick start
 
 On a fresh machine, one command installs every dependency (Node, MongoDB, Redis,
-Ollama, Flutter, Android SDK), starts the infra + backend, and runs the app:
+Flutter, Android SDK), starts the infra + backend, and runs the app:
 
 ```bash
 ./run.sh            # full stack
 ./run.sh --backend-only    # infra + API only, no Flutter
 ./run.sh --skip-android    # use an existing Android SDK
 ```
+
+Ollama is **optional** (not installed/started by default) — the LLM defaults to
+hosted Groq, which needs `GROQ_API_KEY` in `backend/.env` (copy
+`backend/.env.example`).
 
 Full build report: `docs/REPORT.txt`.
 
@@ -24,13 +28,16 @@ Full build report: `docs/REPORT.txt`.
 - **Backend**: Node.js + Express + MongoDB (Mongoose). JWT auth.
 - **Queues**: Redis + BullMQ (`fittrack-photo`, `fittrack-overview` workers).
 - **AI**: provider-agnostic LLM/vision layer.
-  - Vision (meal photos): **Gemini Flash** (default) or **Groq** (`qwen/qwen3.6-27b`);
-    `mock` for tests. Measured accuracy on Groq is poor (see `docs/REPORT_v2.txt`).
-  - Text LLM (describe/overviews/form coaching): **hosted OpenAI-compatible
-    endpoint by default** (e.g., Groq, LM Studio, vLLM — any `LLM_BASE_URL` +
-    `LLM_API_KEY` + `LLM_MODEL`). Local Ollama remains fully supported but is
-    **opt-in**: measured latency on a CPU-only laptop is unusable for synchronous
-    flows (16.9 min for a describe call on the smallest viable model;
+  - Vision (meal photos): **Gemini `gemini-3.1-flash-lite`** (default) or **Groq**
+    (`qwen/qwen3.6-27b`); `mock` for tests. On the 18-photo real eval Gemini beat
+    Groq on every macro (mean calorie error 73% vs 96%) but still fails the 30%
+    accuracy gate — see `docs/REPORT_v3.txt`.
+  - Text LLM (describe/overviews/form coaching): **Groq by default**
+    (`llama-3.3-70b-versatile`), measured sub-2s per flow. Any other
+    OpenAI-compatible endpoint works via `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`.
+    Local Ollama remains supported behind `LLM_PROVIDER=ollama` but is **opt-in**:
+    measured latency on a CPU-only laptop is unusable for synchronous flows
+    (16.9 min for a describe call on the smallest viable model;
     `docs/decisions.md`).
 
 ## Features
@@ -67,7 +74,7 @@ phase-by-phase build report.
 ## Tests & eval
 
 ```
-cd backend && npm test              # 37 API tests (mock LLM/vision)
+cd backend && npm test              # 39 API tests (mock LLM/vision)
 cd frontend && flutter test         # 20 widget + rule-engine tests
 cd backend && VISION_PROVIDER=mock node scripts/evalVision.js   # vision accuracy harness
 ```

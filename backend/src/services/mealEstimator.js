@@ -25,7 +25,7 @@ Rules:
 
 const FOOD_BLOCK = (foods) =>
   `Generic foods (per 100g):\n${JSON.stringify(
-    foods.map((f) => ({ name: f.name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat }))
+    foods.map((f) => ({ name: f.name, calories: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat }))
   )}`;
 
 /**
@@ -62,34 +62,54 @@ function num(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function normalizeEstimate(json, result) {
+export function normalizeEstimate(json, result) {
   const rawItems = Array.isArray(json?.items) ? json.items : [];
-  const items = rawItems.map((it) => ({
-    name: String(it.name ?? ''),
-    grams: Math.round(num(it.grams)),
-    per100g: {
-      calories: num(it.per100g?.calories),
-      protein: num(it.per100g?.protein),
-      carbs: num(it.per100g?.carbs),
-      fat: num(it.per100g?.fat),
-    },
-    macros: {
-      calories: Math.round(num(it.macros?.calories)),
-      protein: Math.round(num(it.macros?.protein)),
-      carbs: Math.round(num(it.macros?.carbs)),
-      fat: Math.round(num(it.macros?.fat)),
-    },
-    calculation: String(it.calculation ?? ''),
-  }));
+  const items = rawItems.map((it) => {
+    // Tolerate models that emit "kcal" instead of "calories" (observed with
+    // Groq's llama-3.3-70b-versatile when the food list used "kcal").
+    const p100 = it.per100g || {};
+    const macros = it.macros || {};
+    return {
+      name: String(it.name ?? ''),
+      grams: Math.round(num(it.grams)),
+      per100g: {
+        calories: num(p100.calories) || num(p100.kcal),
+        protein: num(p100.protein),
+        carbs: num(p100.carbs),
+        fat: num(p100.fat),
+      },
+      macros: {
+        calories: Math.round(num(macros.calories) || num(macros.kcal)),
+        protein: Math.round(num(macros.protein)),
+        carbs: Math.round(num(macros.carbs)),
+        fat: Math.round(num(macros.fat)),
+      },
+      calculation: String(it.calculation ?? ''),
+    };
+  });
 
-  const totals = json?.totals || {};
+  const totalsRaw = json?.totals || {};
+  const itemTotals = items.reduce(
+    (acc, it) => {
+      acc.calories += it.macros.calories;
+      acc.protein += it.macros.protein;
+      acc.carbs += it.macros.carbs;
+      acc.fat += it.macros.fat;
+      return acc;
+    },
+    { calories: 0, protein: 0, carbs: 0, fat: 0 }
+  );
+  // Prefer the model's totals, but fall back to summing items when a macro is
+  // missing from the totals object (some models omit fields the prompt asked for).
+  const pick = (raw, sum, key) =>
+    Math.round(num(raw[key]) || (raw.kcal != null && key === 'calories' ? num(raw.kcal) : 0) || sum);
   return {
     items,
     totals: {
-      calories: Math.round(num(totals.calories)),
-      protein: Math.round(num(totals.protein)),
-      carbs: Math.round(num(totals.carbs)),
-      fat: Math.round(num(totals.fat)),
+      calories: pick(totalsRaw, itemTotals.calories, 'calories'),
+      protein: pick(totalsRaw, itemTotals.protein, 'protein'),
+      carbs: pick(totalsRaw, itemTotals.carbs, 'carbs'),
+      fat: pick(totalsRaw, itemTotals.fat, 'fat'),
     },
     unknownItems: Array.isArray(json?.unknownItems) ? json.unknownItems.map(String) : [],
     model: result.model,

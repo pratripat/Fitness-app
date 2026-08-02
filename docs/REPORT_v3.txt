@@ -1,0 +1,155 @@
+# FitTrack AI — Validation Report v3 (Gemini eval + Groq-everywhere)
+
+Date: 2026-08-02
+Repo: FitnessApp, branch feat/manual-macro-tracking-and-fixes
+Follows: docs/REPORT_v2.txt (Groq vision eval + Ollama latency benchmark)
+
+This pass answers two questions: (1) is food-photo macro accuracy fixable by
+model choice alone, and (2) can we default all text LLM flows to a hosted
+provider now that local Ollama is proven unusable on this machine.
+
+---
+
+## 1. Gemini vision eval vs Groq (Task 1)
+
+Same harness (`backend/scripts/evalVision.js`), same 18-photo ground-truth set
+(`backend/scripts/vision_ground_truth_real.json`), same prompt. All results are
+measured, none estimated.
+
+### Models tested
+
+- Groq: `qwen/qwen3.6-27b` (the only Groq vision model available on this key).
+- Gemini: `gemini-3.1-flash-lite` (see availability notes below).
+
+### Availability finding (matters for the default)
+
+Probing the account's model list on 2026-08-02:
+- `gemini-2.5-flash` and `gemini-2.5-flash-lite` → **HTTP 404 "no longer
+  available to new users"**. The 2.x family is not a usable default on a new
+  free account in 2026.
+- `gemini-3.5-flash` → works, but free tier is **capped at 20 requests/day**
+  (observed `Quota exceeded ... limit: 20 ... generate_content_free_tier_requests`).
+  Too restrictive for an app default.
+- `gemini-3.1-flash-lite` → stable GA, generous free tier (full 18-case eval +
+  probe calls with no 429 at ~5 s pacing), ~2.7 s/photo.
+
+### Results (18 photos, absolute error)
+
+| Macro | Groq qwen3.6-27b mean / median | Gemini 3.1-flash-lite mean / median |
+|-------|-------------------------------|--------------------------------------|
+| Calories | 95.8% / 40.6% | **73.0% / 40.0%** |
+| Protein | 98.3% / 37.5% | **62.3% / 48.4%** |
+| Carbs | 100.9% / 45.2% | **84.0% / 54.8%** |
+| Fat | 157.7% / 83.3% | **80.8% / 33.3%** |
+
+- Signed calorie bias: Groq **+88%** (overestimate), Gemini **+65.5%**.
+- Item-count exact match: **9/18 both**.
+- Latency: Groq ~36 s/photo; Gemini **~2.7 s/photo** (~13x faster).
+- Accuracy gate (mean calorie error ≤ 30%): **FAIL for both** (73% / 95.8%).
+
+### Is model choice enough? NO.
+
+Gemini is clearly the better vision provider (better on every macro, far less
+bias, ~13x faster, sane free-tier quota), so it is now the default. But neither
+model comes close to the accuracy gate, and both systematically overestimate
+portions (+66% and +88% bias). The over-estimation is concentrated in dishes with
+genuine portion ambiguity (whole-pizza vs slice, curry bowls). **A portion-size /
+reference-scale UX fix is required regardless of model** — e.g. prompt + UI to
+compare against a known reference, and a required "confirm or correct" step
+before an estimate is saved. Model choice alone does not fix the feature.
+
+Note on 3.5-flash: an 11-case partial run (single pass, before the 20 RPD quota
+was exhausted) showed the same overestimation pattern (e.g. pizza 1100–1160 kcal
+vs 170 ground truth, chicken-tikka 740–830 vs 350). Its behavior is in line with
+the lite model, so it was not treated as a separate accuracy tier.
+
+---
+
+## 2. Provider defaults (Task 2)
+
+### Text LLM → Groq by default
+
+`backend/src/services/llm/client.js`:
+- New `LLM_PROVIDER` env var: `groq` (default) | `ollama` (opt-in) | `mock`.
+- Default Groq: base URL `https://api.groq.com/openai/v1`, model
+  `llama-3.3-70b-versatile`, API key falls back to `GROQ_API_KEY`.
+- Ollama remains fully supported behind `LLM_PROVIDER=ollama` (its old defaults:
+  `http://127.0.0.1:11434/v1`, `llama3.1:latest`) — opt-in, not default.
+- Any other OpenAI-compatible endpoint still configurable via
+  `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`. `mock` unchanged for tests/demos.
+
+### Vision → Gemini by default
+
+`backend/src/services/vision/index.js`: default provider stays `gemini`; default
+model is now `gemini-3.1-flash-lite`. Groq (`qwen/qwen3.6-27b`) remains supported
+via `VISION_PROVIDER=groq`.
+
+So the final setup is: **vision = Gemini, text = Groq** (per the pass brief's
+exception: "if Gemini is clearly better for vision, default vision to Gemini and
+text to Groq").
+
+### Real latency of previously-broken flows (Groq, llama-3.3-70b-versatile)
+
+Measured via the real client (same code path the app uses):
+
+| Flow | Local Ollama (v2) | Groq now |
+|------|-------------------|----------|
+| Manual-macro describe (`estimateFromText`) | 16.9–19.8 min | **1.6 s** (n=2) |
+| Daily overview (combined, 1024 tok cap) | 3.9 min warm | **0.93 s** |
+| Form-coaching note (200 tok cap) | 40–90 s warm | **0.42 s** |
+
+### Bug found & fixed during the switch
+
+The describe flow silently returned `totals.calories = 0` with Groq's
+llama-3.3-70b-versatile: the model emitted `kcal` instead of `calories`
+everywhere because the prompt's food-list block (`FOOD_BLOCK`) used the field
+name `kcal` from `foods.json`, contradicting the schema in the system prompt that
+asks for `calories`. The mock and Ollama paths masked this (mock returns the exact
+shape; llama3.1 followed the prompt). Fixes in `backend/src/services/mealEstimator.js`:
+1. `FOOD_BLOCK` now emits `calories` (aligned with the schema).
+2. `normalizeEstimate` tolerates `kcal` and falls back to summing item macros when
+   the totals object omits a macro, so a schema slip can never silently zero out
+   calories.
+3. Added two unit tests (`tests/manualMacro.test.js`).
+
+### Groq free-tier note
+
+The describe flow's input is ~4 200 tokens (91-food `foods.json` block + prompt).
+This account's Groq text limit is ~12 000 TPM, so budget ~2–3 describe calls/min
+(429s observed under rapid consecutive calls; the client retry handles it).
+
+---
+
+## 3. Test suite status (Task 3)
+
+- Backend: **39/39 pass** (was 37; +2 for the `kcal`/totals regression tests).
+- Flutter: **20/20 pass**.
+- `flutter analyze`: clean (run during the previous pass; frontend untouched here).
+- Note: the provider default change was verified against `mock` in tests; real
+  Groq/Gemini paths are exercised by the latency measurements above, not the suite.
+
+---
+
+## 4. Config / docs updated
+
+- `backend/.env.example` — new `LLM_PROVIDER`, Groq text defaults, Gemini
+  `gemini-3.1-flash-lite` vision default, working `GROQ_VISION_MODEL`.
+- `backend/.env` — same (not committed; gitignored).
+- `README.md`, `docs/RUNNING.md` — Ollama optional, Groq/Gemini keys required.
+- `run.sh` — Ollama install/pull/start guarded behind `--with-ollama` (default
+  off); syntax checked.
+- `docs/decisions.md` — updated provider decisions with the measured numbers.
+
+---
+
+## 5. Remaining known issues / unvalidated
+
+- **Real-camera pose validation is still pending** — no physical device attached
+  (`adb devices` empty). Rule-engine thresholds are unit-tested against synthetic
+  sequences only. Runbook: `docs/physical_device_testing.md`. Not touched this pass.
+- **Vision accuracy fails the gate for both providers** — needs the
+  portion-reference prompt + confirm/correct UX, then a re-measure. This is the
+  single highest-impact accuracy fix left.
+- Gemini `gemini-3.5-flash` was only partially measured (11/18 cases) due to the
+  20 RPD free cap; `gemini-3.1-flash-lite` has the complete 18-case data.
+- Groq free-tier TPM (~12 000/min) caps describe-mode throughput at ~2-3 calls/min.

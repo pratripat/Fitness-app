@@ -16,9 +16,12 @@
  *   node scripts/evalVision.js                # uses VISION_PROVIDER (default gemini)
  *   VISION_PROVIDER=mock node scripts/evalVision.js
  *   VISION_PROVIDER=gemini node scripts/evalVision.js --max-calorie-error 0.25
+ *   VISION_PROVIDER=gemini node scripts/evalVision.js --ground-truth=vision_ground_truth_real.json --pace=7000
  *
- * Exit code 1 if mean calorie error exceeds the threshold.
+ *   --pace=MS  sleep between cases (hosted providers with per-minute rate caps).
+ *   --timeout=MS  per-request timeout (default 90000); retries on 429/rate-limit.
  */
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +64,7 @@ function stats(arr) {
 }
 
 const REQUEST_TIMEOUT_MS = Number(process.argv.find((a) => a.startsWith('--timeout='))?.split('=')[1] ?? 90000);
+const PACE_MS = Number(process.argv.find((a) => a.startsWith('--pace='))?.split('=')[1] ?? 0);
 
 async function estimateWithTimeout(c) {
   return Promise.race([
@@ -112,6 +116,7 @@ async function runCase(c) {
 
 const rows = [];
 for (const c of cases) {
+  if (PACE_MS && rows.length) await new Promise((r) => setTimeout(r, PACE_MS));
   const r = await runCase(c);
   rows.push(r);
   console.log(`  case ${r.c.id}: estimated ${r.got?.totals?.calories ?? '?'} kcal (want ${r.c.expected.totals?.calories ?? '?'})`);

@@ -3,7 +3,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestDb, stopTestDb, resetDb, createTestUser, makeRequest } from './helpers.js';
 import { searchFoods } from '../src/services/foodDb.js';
-import { estimateFromText } from '../src/services/mealEstimator.js';
+import { estimateFromText, normalizeEstimate } from '../src/services/mealEstimator.js';
 import { MacroEntry } from '../src/models/MacroEntry.js';
 
 describe('manual macro tracking (food search + LLM estimate)', () => {
@@ -94,5 +94,34 @@ describe('manual macro tracking (food search + LLM estimate)', () => {
     });
     assert.ok(second.items.length > 0);
     assert.ok(second.totals.calories > 0);
+  });
+
+  test('normalizeEstimate tolerates models that emit "kcal" instead of "calories"', () => {
+    const got = normalizeEstimate(
+      {
+        items: [
+          { name: 'chicken breast, cooked', grams: 200, per100g: { kcal: 165, protein: 31, carbs: 0, fat: 3.6 }, macros: { kcal: 330, protein: 62, carbs: 0, fat: 7.2 }, calculation: '200g x 165 kcal/100g = 330 kcal' },
+        ],
+        totals: { kcal: 330, protein: 62, carbs: 0, fat: 7 },
+      },
+      { model: 'test-model' }
+    );
+    assert.equal(got.totals.calories, 330);
+    assert.equal(got.totals.protein, 62);
+    assert.equal(got.items[0].macros.calories, 330);
+    assert.equal(got.items[0].per100g.calories, 165);
+  });
+
+  test('normalizeEstimate falls back to item sums when totals omit a macro', () => {
+    const got = normalizeEstimate(
+      {
+        items: [
+          { name: 'rice', grams: 180, per100g: { calories: 130, protein: 2.7, carbs: 28, fat: 0.3 }, macros: { calories: 234, protein: 5, carbs: 50, fat: 1 } },
+        ],
+        totals: { protein: 5, carbs: 50, fat: 1 },
+      },
+      { model: 'test-model' }
+    );
+    assert.equal(got.totals.calories, 234);
   });
 });
