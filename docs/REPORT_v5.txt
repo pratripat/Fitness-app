@@ -1,0 +1,106 @@
+# FitTrack AI — Pass 5 Report: Confidence Signal Calibration Check
+
+Status: complete. Date: 2026-08-02. Branch: `feat/vision-macro-accuracy-confirm-ux`.
+
+Follows: `docs/REPORT_v4.txt` (portion-reference prompt + confidence signal +
+confirm/correct UX).
+
+## 1. What this pass checked
+
+Pass 4 added `confidence.level` (`confident | uncertain_portion | uncertain_dish`)
+so the app can warn users when an estimate is likely wrong. That signal was never
+checked against actual error — this pass cross-references it against the same
+18-photo ground-truth set, per provider, and specifically against the known-bad
+cases (pizza and every case with >50% error in v3/v4).
+
+The eval harness now records each photo's reported `confidence.level` and prints a
+confidence-vs-calorie-error breakdown (`backend/scripts/evalVision.js`).
+
+## 2. Confidence vs actual error (18 photos, same prompt as v4 — no changes)
+
+### Gemini `gemini-3.1-flash-lite`
+
+| Confidence | n | mean cal err | median | max |
+|------------|---|--------------|--------|-----|
+| `confident` | 6 | **13.4%** | 12.7% | 28.0% |
+| `uncertain_portion` | 12 | **75.6%** | 45.5% | 400% |
+| `uncertain_dish` | 0 | — | — | — |
+
+### Groq `qwen/qwen3.6-27b`
+
+| Confidence | n | mean cal err | median | max |
+|------------|---|--------------|--------|-----|
+| `confident` | 2 | **22.1%** | 38.0% | 38.0% |
+| `uncertain_portion` | 16 | **108.0%** | 56.4% | 606% |
+| `uncertain_dish` | 0 | — | — | — |
+
+Every photo returned a valid confidence (no `unknown`).
+
+### Named callouts for known-bad cases (error > 50%)
+
+| Dish | v5 error Gemini | Gemini conf | v5 error Groq | Groq conf |
+|------|-----------------|-------------|---------------|-----------|
+| margherita-pizza-slice | 400% (850 vs 170) | **uncertain_portion** | 606% (1200 vs 170) | **uncertain_portion** |
+| roast-turkey | 114% | uncertain_portion | 138% | uncertain_portion |
+| chicken-tikka-masala | 100% | uncertain_portion | 103% | uncertain_portion |
+| hamburger | 77% | uncertain_portion | 116% | uncertain_portion |
+| green-smoothie | 45% | uncertain_portion | 70% | uncertain_portion |
+| spaghetti-squash-marinara | 38% | uncertain_portion | 348% | uncertain_portion |
+| eggs-tuna-toast | 13% | confident | 56% | uncertain_portion |
+
+The pizza case — the exact failure the safety net was built for — was flagged
+`uncertain_portion` by **both** providers on **both** runs. No photo labeled
+`confident` had error above 28% (Gemini) or 38% (Groq).
+
+## 3. Calibration judgment: ACCEPTABLE
+
+- The unsafe failure mode — *confident on a badly-wrong estimate* — did **not**
+  occur: every >50%-error case got `uncertain_portion`, and both confident
+  buckets have clearly lower error than their uncertain buckets.
+- Cost of over-flagging is visible: Gemini flags 12/18 (incl. a few ≤10%-error
+  dishes like fried rice, tofu, paneer) and Groq flags 16/18. That is a
+  precision cost (occasional unnecessary "please check" notices) but errs in the
+  **safe** direction — the notice is cheap and the human confirms anyway.
+- Caveats, stated plainly:
+  - n is tiny (18 photos; confident bucket is 6 for Gemini, **2** for Groq).
+    Confident-bucket stats are not statistically robust.
+  - Run-to-run variance exists (same prompt: Gemini mean 53.3%→54.9%,
+    Groq 81.4%→98.4% across runs), so single-run breakdowns are indicative,
+    not authoritative.
+  - `uncertain_dish` never fired in 36 photo-runs — its behavior is untested in
+    practice, only by unit tests.
+
+## 4. Fix applied: NONE
+
+Per the pass brief, a fix (rule-based ambiguous-dish override list / prompt
+change) is only warranted if calibration is poor. It is not — the model
+self-report already flags the pizza and all high-error cases correctly. Adding an
+override list would duplicate a signal that is working and add maintenance
+surface. No code change beyond the eval harness was made.
+
+## 5. Test status
+
+- Backend: 41/41 pass (unchanged; confidence normalization/persistence tests from
+  pass 4 still green).
+- Eval harness: syntax-checked with `VISION_PROVIDER=mock` (mock reports
+  `confident`; breakdown prints). Frontend untouched (24/24, unchanged).
+- No new unit tests: none were warranted because no override/prompt logic was
+  added.
+
+## 6. Honest verdict
+
+The confidence signal is **trustworthy enough for the confirm/correct UX**:
+
+- It catches the catastrophic cases (pizza 5-7x off → `uncertain_portion` on
+  both providers).
+- It never produced a confident label on a badly-wrong estimate in 36 runs.
+- The notice should therefore be shown when `level != "confident"`, which is what
+  the app already does.
+
+Remaining caveats for productization: Groq's near-universal `uncertain_portion`
+risks alert fatigue (notice fires ~every time for Groq users); confident-bucket
+precision on Groq rests on n=2; and the signal is a *guardrail*, not a *fix* —
+overall accuracy still fails the 30% gate (Gemini 54.9% / Groq 98.4% mean error
+this run). It should not be relied on for unattended logging, and a bigger eval
+(≥50 photos) should eventually re-validate both the error and confidence
+statistics.

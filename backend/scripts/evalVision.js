@@ -101,6 +101,7 @@ async function runCase(c) {
   }
   const got = result.json;
   const want = c.expected;
+  const conf = got?.confidence?.level || 'unknown';
   const wantTotals = c.expected.totals || totalsSum(c.expected);
   const gotTotals = got.totals || totalsSum(got);
   const metrics = {
@@ -110,6 +111,7 @@ async function runCase(c) {
     fatErr: absPctErr(gotTotals.fat, wantTotals.fat),
     itemCountErr: Math.abs((got.items || []).length - want.items.length),
     signedCal: wantTotals.calories ? (gotTotals.calories - wantTotals.calories) / wantTotals.calories : 0,
+    confidence: conf,
   };
   return { c, got, metrics, elapsedMs };
 }
@@ -119,15 +121,15 @@ for (const c of cases) {
   if (PACE_MS && rows.length) await new Promise((r) => setTimeout(r, PACE_MS));
   const r = await runCase(c);
   rows.push(r);
-  console.log(`  case ${r.c.id}: estimated ${r.got?.totals?.calories ?? '?'} kcal (want ${r.c.expected.totals?.calories ?? '?'})`);
+  console.log(`  case ${r.c.id}: estimated ${r.got?.totals?.calories ?? '?'} kcal (want ${r.c.expected.totals?.calories ?? '?'}) [${r.metrics.confidence}]`);
 }
 
 console.log(`Vision eval · provider=${provider} · file=${GT_FILE} · ${rows.length} cases\n`);
-console.log('case                    cal%err  protein%err  carbs%err  fat%err  items   lat(s)');
+console.log('case                    cal%err  protein%err  carbs%err  fat%err  items   lat(s)  conf');
 for (const r of rows) {
   const m = r.metrics;
   console.log(
-    `${r.c.id.padEnd(22)} ${(m.calorieErr * 100).toFixed(1).padStart(7)}%  ${(m.proteinErr * 100).toFixed(1).padStart(10)}%  ${(m.carbsErr * 100).toFixed(1).padStart(9)}%  ${(m.fatErr * 100).toFixed(1).padStart(7)}%  ${m.itemCountErr === 0 ? 'ok' : `+${m.itemCountErr}`}  ${r.elapsedMs ? (r.elapsedMs / 1000).toFixed(1) : '—'}`
+    `${r.c.id.padEnd(22)} ${(m.calorieErr * 100).toFixed(1).padStart(7)}%  ${(m.proteinErr * 100).toFixed(1).padStart(10)}%  ${(m.carbsErr * 100).toFixed(1).padStart(9)}%  ${(m.fatErr * 100).toFixed(1).padStart(7)}%  ${m.itemCountErr === 0 ? 'ok' : `+${m.itemCountErr}`}  ${r.elapsedMs ? (r.elapsedMs / 1000).toFixed(1) : '—'}  ${m.confidence.padEnd(16)}`
   );
 }
 
@@ -143,5 +145,17 @@ console.log(`\nmean calorie error: ${(calS.mean * 100).toFixed(1)}%  median: ${(
 console.log(`signed calorie bias (mean got-vs-want): ${(biasS.mean * 100).toFixed(1)}%  (positive = overestimate, negative = underestimate)`);
 const itemsOk = rows.filter((r) => r.metrics.itemCountErr === 0).length;
 console.log(`item-count exact match: ${itemsOk}/${rows.length}`);
+
+console.log('\nConfidence vs absolute calorie error:');
+for (const lvl of ['confident', 'uncertain_portion', 'uncertain_dish', 'unknown']) {
+  const subset = rows.filter((r) => r.metrics.confidence === lvl);
+  if (!subset.length) continue;
+  const s = stats(subset.map((r) => r.metrics.calorieErr));
+  const max = Math.max(...subset.map((r) => r.metrics.calorieErr));
+  console.log(
+    `  ${lvl.padEnd(16)} n=${subset.length}  mean ${(s.mean * 100).toFixed(1).padStart(6)}%  median ${(s.median * 100).toFixed(1).padStart(6)}%  max ${(max * 100).toFixed(1).padStart(7)}%`
+  );
+}
+
 console.log(`threshold: ${(MAX_CALORIE_ERROR * 100).toFixed(0)}%  -> ${calS.mean <= MAX_CALORIE_ERROR ? 'PASS' : 'FAIL'}`);
 process.exit(calS.mean <= MAX_CALORIE_ERROR ? 0 : 1);
