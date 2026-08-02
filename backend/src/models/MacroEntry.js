@@ -21,6 +21,20 @@ const totalsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+export const CONFIDENCE_LEVELS = ['confident', 'uncertain_portion', 'uncertain_dish'];
+
+const confidenceSchema = new mongoose.Schema(
+  {
+    level: {
+      type: String,
+      enum: CONFIDENCE_LEVELS,
+      default: 'confident',
+    },
+    reason: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
 const macroEntrySchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -34,6 +48,7 @@ const macroEntrySchema = new mongoose.Schema(
     items: { type: [itemSchema], default: [] },
     totals: { type: totalsSchema, default: () => ({}) },
     correctedTotals: { type: totalsSchema, default: null },
+    confidence: { type: confidenceSchema, default: () => ({ level: 'confident', reason: '' }) },
     rawLLMResponse: { type: mongoose.Schema.Types.Mixed, default: null },
     rawLLMModel: { type: String, default: '' },
   },
@@ -50,6 +65,7 @@ macroEntrySchema.methods.toPublic = function toPublic() {
     items: this.items,
     totals: this.totals,
     correctedTotals: this.correctedTotals,
+    confidence: this.confidence,
     effectiveTotals: totals,
   };
 };

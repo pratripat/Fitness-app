@@ -2,7 +2,7 @@
 FitTrack AI - Build Report
 ===============================================================================
 Date: 2026-08-01
-Repo: FitnessApp  (main @ 8c736cc; earlier commits d473e5a, 813fe0e)
+Repo: FitnessApp  (main @ 844f9a7; feature branch feat/manual-macro-tracking-and-fixes)
 
 ===============================================================================
 1. SUMMARY
@@ -34,8 +34,19 @@ to a local Ollama LLM.
 1. Macro tracking   - photo a meal -> vision LLM estimates items + macros ->
                       editable confirmation screen -> saved to daily log.
                       Goals screen with daily totals vs targets.
+                      Also manual entry, three modes:
+                        - Photo: AI estimates macros from the picture (as above).
+                        - Search: pick foods + portions from a bundled offline
+                          USDA-derived food DB (~90 foods) -> grams dialog ->
+                          per-food math -> save. No AI/network needed.
+                        - Describe: type how a meal was cooked -> LLM produces
+                          a per-ingredient breakdown with calculations shown ->
+                          Agree or Recalculate-with-explanation. Works with
+                          local Ollama or mock.
 2. Workout logging  - full CRUD for workout sessions with exercises and sets
-                      (weight, reps, rest, RPE).
+                      (weight, reps, rest, RPE). Workout dates are anchored to
+                      the UTC calendar day so logging late at night lands on the
+                      correct day.
 3. AI form coach    - 6 lifts (squat, deadlift, bench press, overhead press,
                       barbell row, bicep curl). Live pose analysis, rep counting,
                       deviation detection, per-rep quality rating, voice cues,
@@ -66,6 +77,26 @@ Phase 2 - Macro tracking (DONE)
     Photo upload -> BullMQ photo worker -> vision provider -> items/totals ->
     user confirmation/edit -> saved. Goals UI + diet overview.
 
+Phase 7 - Manual macro tracking & fixes (DONE)
+    - Fixed workout logging: dailyLogService.toUtcDay() anchors workout
+      create/list/update/attach to the UTC calendar day, matching the date
+      strings the app sends; previously late-evening logs could land on the
+      wrong (UTC) day.
+    - Reworded diet/coaching system prompts (prompts.js, formController.js):
+      practical tips come first; the doctor consultation recommendation is only
+      a measured last resort rather than a default.
+    - Added manual macro tracking (three modes above): bundled offline food DB
+      (backend/src/data/foods.json + services/foodDb.js), search endpoint
+      GET /api/foods/search, estimate endpoint POST /api/macros/from-text
+      (services/mealEstimator.js via createLlmClient/parseJsonLlm), and manual
+      save POST /api/macros/manual returning 201.
+    - Flutter: ManualMacroScreen with Search/Describe tabs, grams dialog,
+      Agree/Recalculate UI, selection summary + Save; macros home bottom sheet.
+    - Verified on emulator: describe-mode produced a 688 kcal table with
+      calculations and persisted; search-mode grams dialog + save persisted
+      (home total updated). Backend ran with LLM_BASE_URL=mock (local Ollama
+      too slow on this machine).
+
 Phase 3 - Workout logging (DONE)
     Backend CRUD + Flutter workout home/edit screens.
 
@@ -78,21 +109,27 @@ Phase 5 - Unified AI overview (DONE)
     Validated with real Ollama (1,182 chars, model llama3.1:latest).
 
 Phase 6 - Tests & eval (DONE)
-    Backend: 29 tests / 6 suites, all pass.
-    Flutter: 19 tests, all pass. flutter analyze: no issues.
+    Backend: 37 tests / 8 suites, all pass.
+    Flutter: 20 tests, all pass. flutter analyze: no issues.
     Vision eval harness + ground-truth set: backend/scripts/evalVision.js and
     backend/scripts/vision_ground_truth.json.
 
 ===============================================================================
 5. VALIDATION RESULTS
 ===============================================================================
-Backend API tests   : 29/29 pass  (auth, macro, workout, form, overview, dailyLog)
-Flutter tests       : 19/19 pass  (rule_engine 15, widgets 4)
+Backend API tests   : 37/37 pass  (auth, macro, workout, form, overview, dailyLog,
+                      foods, manualMacro)
+Flutter tests       : 20/20 pass  (rule_engine 15, widgets 4, macros 1)
 flutter analyze     : No issues found
 APK                 : debug APK built and installed on emulator-5554
 E2E (emulator)      : signup -> dashboard -> macro screen -> form coach -> live
-                      form session (simulate) -> session + LLM coaching saved
+                      form session (simulate) -> session + LLM coaching saved;
+                      manual macro: describe-mode (688 kcal table, saved) and
+                      search-mode (grams dialog, 150g chicken breast, saved,
+                      home total updated)
 LLM (real Ollama)   : overview + form coaching generated by llama3.1:latest
+                      (manual-macro describe mode verified with LLM_BASE_URL=mock
+                      because local Ollama was too slow on the dev machine)
 Vision eval (mock)  : harness runs; mean calorie error 26.4% against the mock
                       fixture set (mock returns a single canned meal, so cases
                       that do not match it score high - expected).

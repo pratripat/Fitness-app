@@ -37,6 +37,35 @@ class Totals {
 
   Totals operator +(Totals o) =>
       Totals(calories: calories + o.calories, protein: protein + o.protein, carbs: carbs + o.carbs, fat: fat + o.fat);
+
+  Totals scaledBy(double f) => Totals(
+        calories: (calories * f).roundToDouble(),
+        protein: (protein * f).roundToDouble(),
+        carbs: (carbs * f).roundToDouble(),
+        fat: (fat * f).roundToDouble(),
+      );
+}
+
+/// Confidence/ambiguity signal from the vision model for a macro estimate.
+/// `level` is one of: confident | uncertain_portion | uncertain_dish.
+class EstimateConfidence {
+  final String level;
+  final String reason;
+
+  const EstimateConfidence({this.level = 'confident', this.reason = ''});
+
+  factory EstimateConfidence.fromJson(Map<String, dynamic>? json) => EstimateConfidence(
+        level: json?['level'] as String? ?? 'confident',
+        reason: json?['reason'] as String? ?? '',
+      );
+
+  bool get isUncertain => level != 'confident';
+
+  String get label => switch (level) {
+        'uncertain_portion' => 'uncertain — portion size ambiguous',
+        'uncertain_dish' => 'uncertain — dish identification ambiguous',
+        _ => 'confident',
+      };
 }
 
 class MacroEntry {
@@ -46,6 +75,7 @@ class MacroEntry {
   final List<MacroItem> items;
   final Totals totals;
   final Totals? correctedTotals;
+  final EstimateConfidence confidence;
   final DateTime? timestamp;
 
   const MacroEntry({
@@ -55,6 +85,7 @@ class MacroEntry {
     required this.items,
     required this.totals,
     this.correctedTotals,
+    this.confidence = const EstimateConfidence(),
     this.timestamp,
   });
 
@@ -67,6 +98,7 @@ class MacroEntry {
         items: (json['items'] as List?)?.map((e) => MacroItem.fromJson(e as Map<String, dynamic>)).toList() ?? [],
         totals: Totals.fromJson(json['totals'] as Map<String, dynamic>?),
         correctedTotals: json['correctedTotals'] == null ? null : Totals.fromJson(json['correctedTotals'] as Map<String, dynamic>),
+        confidence: EstimateConfidence.fromJson(json['confidence'] as Map<String, dynamic>?),
         timestamp: DateTime.tryParse(json['timestamp'] as String? ?? ''),
       );
 }

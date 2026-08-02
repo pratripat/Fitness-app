@@ -14,13 +14,21 @@ class MacroConfirmScreen extends StatefulWidget {
 }
 
 class _MacroConfirmScreenState extends State<MacroConfirmScreen> {
+  static const _scaleOptions = <double>[0.5, 1.0, 1.5, 2.0];
+
+  late final Totals _base = widget.entry.effectiveTotals;
   late final _controllers = {
-    'calories': TextEditingController(text: widget.entry.totals.calories.round().toString()),
-    'protein': TextEditingController(text: widget.entry.totals.protein.round().toString()),
-    'carbs': TextEditingController(text: widget.entry.totals.carbs.round().toString()),
-    'fat': TextEditingController(text: widget.entry.totals.fat.round().toString()),
+    'calories': TextEditingController(text: _base.calories.round().toString()),
+    'protein': TextEditingController(text: _base.protein.round().toString()),
+    'carbs': TextEditingController(text: _base.carbs.round().toString()),
+    'fat': TextEditingController(text: _base.fat.round().toString()),
   };
   bool _saving = false;
+  bool _applying = false;
+
+  /// Currently selected serving-size multiplier, or null once the user edits
+  /// a field by hand (custom values).
+  double? _multiplier = 1.0;
 
   @override
   void dispose() {
@@ -31,6 +39,26 @@ class _MacroConfirmScreenState extends State<MacroConfirmScreen> {
   }
 
   double _v(String k) => double.tryParse(_controllers[k]!.text) ?? 0;
+
+  void _applyMultiplier(double m) {
+    _applying = true;
+    setState(() {
+      _multiplier = m;
+      final scaled = _base.scaledBy(m);
+      _controllers['calories']!.text = scaled.calories.round().toString();
+      _controllers['protein']!.text = scaled.protein.round().toString();
+      _controllers['carbs']!.text = scaled.carbs.round().toString();
+      _controllers['fat']!.text = scaled.fat.round().toString();
+    });
+    _applying = false;
+  }
+
+  void _onFieldEdited(String key) {
+    if (_applying) return;
+    if (_multiplier != null) {
+      setState(() => _multiplier = null);
+    }
+  }
 
   Future<void> _save() async {
     setState(() => _saving = true);
@@ -58,6 +86,27 @@ class _MacroConfirmScreenState extends State<MacroConfirmScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (e.confidence.isUncertain)
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        e.confidence.level == 'uncertain_portion'
+                            ? 'It was hard to judge the portion size from this photo. Use the serving-size buttons below if the amount looks off.'
+                            : 'It was not sure what dish this is — please check the items and totals.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
           Text('AI estimate (${e.items.length} items)', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           if (e.items.isEmpty)
@@ -76,6 +125,27 @@ class _MacroConfirmScreenState extends State<MacroConfirmScreen> {
                 ],
               ),
             ),
+          const SizedBox(height: 16),
+          Text('Serving size', style: Theme.of(context).textTheme.titleMedium),
+          Text('Did the photo show more or less than one normal serving?',
+              style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final m in _scaleOptions)
+                ChoiceChip(
+                  label: Text('${_fmt(m)}x'),
+                  selected: _multiplier == m,
+                  onSelected: (_) => _applyMultiplier(m),
+                ),
+              ChoiceChip(
+                label: const Text('custom'),
+                selected: _multiplier == null,
+                onSelected: (_) => _applyMultiplier(1.0),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           Text('Corrected totals (if the estimate is off)', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -108,7 +178,10 @@ class _MacroConfirmScreenState extends State<MacroConfirmScreen> {
         child: TextField(
           controller: _controllers[key],
           keyboardType: TextInputType.number,
+          onChanged: (_) => _onFieldEdited(key),
           decoration: InputDecoration(labelText: label, isDense: true),
         ),
       );
+
+  static String _fmt(double m) => m == m.roundToDouble() ? m.round().toString() : m.toString();
 }

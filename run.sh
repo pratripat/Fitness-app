@@ -3,17 +3,20 @@
 # run.sh - one-shot setup + run for FitTrack AI.
 #
 # On a fresh machine: ./run.sh
-#   - installs missing prerequisites (Node 22, MongoDB, Redis, Ollama, Flutter,
+#   - installs missing prerequisites (Node 22, MongoDB, Redis, Flutter,
 #     Android SDK command-line tools, JDK)
-#   - pulls the default Ollama model
 #   - creates backend/.env from the example if missing
 #   - installs backend + Flutter dependencies
-#   - starts MongoDB, Redis, Ollama, and the backend (on :4000)
+#   - starts MongoDB, Redis, and the backend (on :4000)
 #   - builds and runs the Flutter app
+#
+# Ollama is OPTIONAL (hosted Groq is the default LLM). Pass --with-ollama to
+# install it, pull a model, and start the server.
 #
 # Flags:
 #   --backend-only   start infra + backend, skip the Flutter app
 #   --skip-android   do not install the Android SDK (requires a pre-installed one)
+#   --with-ollama    install/start local Ollama (opt-in; needs LLM_PROVIDER=ollama)
 #   --keep-running   leave backend/infra running after app exits (default: shutdown)
 #   -h, --help       show this help
 #
@@ -35,6 +38,7 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 MODE="full"      # full | backend
 SKIP_ANDROID=0
 KEEP_RUNNING=0
+WITH_OLLAMA=0
 
 log()  { printf '\033[1;34m[run]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[ok]  \033[0m %s\n' "$*"; }
@@ -47,6 +51,7 @@ for arg in "$@"; do
   case "$arg" in
     --backend-only) MODE="backend" ;;
     --skip-android) SKIP_ANDROID=1 ;;
+    --with-ollama)  WITH_OLLAMA=1 ;;
     --keep-running) KEEP_RUNNING=1 ;;
     -h|--help) usage ;;
     *) die "unknown argument: $arg (see --help)" ;;
@@ -194,14 +199,18 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Ollama
+# 5. Ollama (OPTIONAL — hosted Groq is the default LLM; enable with --with-ollama)
 # ---------------------------------------------------------------------------
-if ! have ollama; then
-  log "installing Ollama..."
-  curl -fsSL https://ollama.com/install.sh | sh
+if [ "$WITH_OLLAMA" -eq 1 ]; then
+  if ! have ollama; then
+    log "installing Ollama..."
+    curl -fsSL https://ollama.com/install.sh | sh
+  fi
+  add_path "$HOME/.local/bin"
+  export PATH="$PATH:/usr/local/bin"
+else
+  warn "skipping Ollama (default LLM is hosted Groq). Use --with-ollama to enable."
 fi
-add_path "$HOME/.local/bin"
-export PATH="$PATH:/usr/local/bin"
 
 # ---------------------------------------------------------------------------
 # 6. Flutter (+ Android SDK)
@@ -246,11 +255,13 @@ log "installing backend dependencies (npm install)..."
 npm install --no-audit --no-fund >/dev/null
 
 # ---------------------------------------------------------------------------
-# 8. Ollama model
+# 8. Ollama model (opt-in)
 # ---------------------------------------------------------------------------
-if have ollama && ! ollama list 2>/dev/null | grep -q "^$OLLAMA_MODEL[[:space:]]"; then
-  log "pulling Ollama model $OLLAMA_MODEL (first run can take a while)..."
-  ollama pull "$OLLAMA_MODEL"
+if [ "$WITH_OLLAMA" -eq 1 ]; then
+  if have ollama && ! ollama list 2>/dev/null | grep -q "^$OLLAMA_MODEL[[:space:]]"; then
+    log "pulling Ollama model $OLLAMA_MODEL (first run can take a while)..."
+    ollama pull "$OLLAMA_MODEL"
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -273,7 +284,7 @@ else
   ok "redis already running"
 fi
 
-if have ollama && ! is_running "ollama serve"; then
+if [ "$WITH_OLLAMA" -eq 1 ] && have ollama && ! is_running "ollama serve"; then
   log "starting Ollama..."
   nohup ollama serve >"$DATA_DIR/ollama.log" 2>&1 &
   sleep 2
@@ -302,7 +313,7 @@ fi
 # 11. Flutter app
 # ---------------------------------------------------------------------------
 if [ "$MODE" = "backend" ]; then
-  log "backend-only mode. MongoDB, Redis, Ollama and the API are up."
+  log "backend-only mode. MongoDB, Redis and the API are up."
   log "stopping nothing (--keep-running not set); to stop: pkill -f src/server.js"
   exit 0
 fi

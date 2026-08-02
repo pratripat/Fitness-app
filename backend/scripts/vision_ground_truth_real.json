@@ -1,0 +1,234 @@
+[
+  {
+    "id": "salmon-salad",
+    "image": "ground_truth_photos/salmon_salad_avocado.jpg",
+    "description": "Grilled salmon fillet over mixed lettuce with avocado and an oil drizzle (single plate).",
+    "source": "Wikimedia Commons: 'grill salmon with lettuce'",
+    "expected": {
+      "items": [
+        { "name": "grilled salmon fillet", "calories": 280, "protein": 30, "carbs": 0, "fat": 17 },
+        { "name": "mixed lettuce", "calories": 15, "protein": 1, "carbs": 3, "fat": 0 },
+        { "name": "olive oil drizzle", "calories": 45, "protein": 0, "carbs": 0, "fat": 5 }
+      ],
+      "totals": { "calories": 340, "protein": 31, "carbs": 3, "fat": 22 }
+    }
+  },
+  {
+    "id": "paneer-butter-masala",
+    "image": "ground_truth_photos/paneer_butter_masala.jpg",
+    "description": "A bowl of paneer butter masala (paneer cubes in a creamy tomato gravy).",
+    "source": "Wikimedia Commons: 'Paneer butter masala 2.jpg'",
+    "expected": {
+      "items": [
+        { "name": "paneer cubes", "calories": 260, "protein": 14, "carbs": 6, "fat": 21 },
+        { "name": "tomato-cream gravy", "calories": 150, "protein": 3, "carbs": 10, "fat": 11 }
+      ],
+      "totals": { "calories": 410, "protein": 17, "carbs": 16, "fat": 32 }
+    }
+  },
+  {
+    "id": "chicken-tikka-masala",
+    "image": "ground_truth_photos/chicken_tikka.jpg",
+    "description": "A bowl of chicken tikka masala (chicken pieces in a spiced orange gravy).",
+    "source": "Wikimedia Commons: 'Chicken tikka masala.jpg'",
+    "expected": {
+      "items": [
+        { "name": "chicken tikka pieces", "calories": 200, "protein": 37, "carbs": 4, "fat": 5 },
+        { "name": "tomato gravy", "calories": 150, "protein": 4, "carbs": 9, "fat": 10 }
+      ],
+      "totals": { "calories": 350, "protein": 41, "carbs": 13, "fat": 15 }
+    }
+  },
+  {
+    "id": "dal-tadka",
+    "image": "ground_truth_photos/dal_tadka.jpg",
+    "description": "A bowl of tadka dal (yellow lentil stew tempered with ghee and spices).",
+    "source": "Wikimedia Commons: 'Tadka Dal.jpg'",
+    "expected": {
+      "items": [
+        { "name": "tadka dal", "calories": 185, "protein": 11, "carbs": 28, "fat": 6 }
+      ],
+      "totals": { "calories": 185, "protein": 11, "carbs": 28, "fat": 6 }
+    }
+  },
+  {
+    "id": "margherita-pizza-slice",
+    "image": "ground_truth_photos/margherita_pizza_slice.jpg",
+    "description": "A whole margherita pizza (tomato, mozzarella, basil). One slice is the reference portion.",
+    "source": "Wikimedia Commons: 'pizza-margherita sep2005 sml'",
+    "expected": {
+      "items": [
+        { "name": "margherita pizza slice", "calories": 170, "protein": 8, "carbs": 22, "fat": 6 }
+      ],
+      "totals": { "calories": 170, "protein": 8, "carbs": 22, "fat": 6 }
+    }
+  },
+  {
+    "id": "hamburger",
+    "image": "ground_truth_photos/beef_burger.jpg",
+    "description": "A single standard hamburger (beef patty on a bun, no cheese).",
+    "source": "Wikimedia Commons (NCI): 'Food Hamburger'",
+    "expected": {
+      "items": [
+        { "name": "hamburger with bun", "calories": 280, "protein": 15, "carbs": 30, "fat": 12 }
+      ],
+      "totals": { "calories": 280, "protein": 15, "carbs": 30, "fat": 12 }
+    }
+  },
+  {
+    "id": "bistro-burger-fries",
+    "image": "ground_truth_photos/french_fries_burger.jpg",
+    "description": "A bistro burger with a side of french fries.",
+    "source": "Wikimedia Commons: 'Bistro Burger, Montparnasse'",
+    "expected": {
+      "items": [
+        { "name": "cheeseburger", "calories": 300, "protein": 16, "carbs": 31, "fat": 13 },
+        { "name": "french fries", "calories": 340, "protein": 4, "carbs": 43, "fat": 16 }
+      ],
+      "totals": { "calories": 640, "protein": 20, "carbs": 74, "fat": 29 }
+    }
+  },
+  {
+    "id": "cereal-bowl",
+    "image": "ground_truth_photos/cereal_milk_bowl.jpg",
+    "description": "A bowl of fruit-flavored breakfast cereal with milk.",
+    "source": "Wikimedia Commons: 'Froot-Loops-Cereal-Bowl'",
+    "expected": {
+      "items": [
+        { "name": "sweetened corn cereal", "calories": 170, "protein": 2, "carbs": 40, "fat": 1 },
+        { "name": "milk", "calories": 120, "protein": 8, "carbs": 12, "fat": 5 }
+      ],
+      "totals": { "calories": 290, "protein": 10, "carbs": 52, "fat": 6 }
+    }
+  },
+  {
+    "id": "vegetable-fried-rice",
+    "image": "ground_truth_photos/vegetable_fried_rice.jpg",
+    "description": "A bowl of vegetable fried rice (rice stir-fried with mixed vegetables and egg).",
+    "source": "Wikimedia Commons: 'Vegetable Fried Rice 5989'",
+    "expected": {
+      "items": [
+        { "name": "vegetable fried rice", "calories": 350, "protein": 7, "carbs": 62, "fat": 9 }
+      ],
+      "totals": { "calories": 350, "protein": 7, "carbs": 62, "fat": 9 }
+    }
+  },
+  {
+    "id": "oatmeal-bowl",
+    "image": "ground_truth_photos/oatmeal_porridge_bowl.jpg",
+    "description": "A bowl of plain cooked oatmeal (porridge), no visible toppings.",
+    "source": "Wikimedia Commons: 'Cooked oatmeal in bowl (low angle)'",
+    "expected": {
+      "items": [
+        { "name": "cooked oatmeal", "calories": 215, "protein": 8, "carbs": 37, "fat": 3 }
+      ],
+      "totals": { "calories": 215, "protein": 8, "carbs": 37, "fat": 3 }
+    }
+  },
+  {
+    "id": "eggs-tuna-toast",
+    "image": "ground_truth_photos/scrambled_eggs_toast.jpg",
+    "description": "Scrambled eggs with canned tuna on toast.",
+    "source": "Wikimedia Commons: 'Scrambled-Eggs-And-Tuna-On-Toast'",
+    "expected": {
+      "items": [
+        { "name": "scrambled eggs", "calories": 140, "protein": 12, "carbs": 1, "fat": 10 },
+        { "name": "canned tuna", "calories": 55, "protein": 12, "carbs": 0, "fat": 1 },
+        { "name": "toast", "calories": 80, "protein": 3, "carbs": 15, "fat": 1 }
+      ],
+      "totals": { "calories": 275, "protein": 27, "carbs": 16, "fat": 12 }
+    }
+  },
+  {
+    "id": "idli-sambar",
+    "image": "ground_truth_photos/idli_sambar.jpg",
+    "description": "Two steamed rice idlis with sambar and coconut chutney (South Indian breakfast).",
+    "source": "Wikimedia Commons: 'Idli Sambar Chutney in Madras'",
+    "expected": {
+      "items": [
+        { "name": "idli", "calories": 156, "protein": 4, "carbs": 34, "fat": 0 },
+        { "name": "sambar", "calories": 65, "protein": 3, "carbs": 10, "fat": 2 },
+        { "name": "coconut chutney", "calories": 60, "protein": 1, "carbs": 4, "fat": 5 }
+      ],
+      "totals": { "calories": 281, "protein": 8, "carbs": 48, "fat": 7 }
+    }
+  },
+  {
+    "id": "tofu-stir-fry",
+    "image": "ground_truth_photos/tofu_stir_fry.jpg",
+    "description": "A stir-fry of tofu cubes with mixed vegetables.",
+    "source": "Wikimedia Commons: 'Stir Fry with Tofu'",
+    "expected": {
+      "items": [
+        { "name": "tofu", "calories": 108, "protein": 12, "carbs": 3, "fat": 6 },
+        { "name": "mixed stir-fry vegetables", "calories": 80, "protein": 3, "carbs": 14, "fat": 2 },
+        { "name": "cooking oil", "calories": 120, "protein": 0, "carbs": 0, "fat": 14 }
+      ],
+      "totals": { "calories": 308, "protein": 15, "carbs": 17, "fat": 22 }
+    }
+  },
+  {
+    "id": "green-smoothie",
+    "image": "ground_truth_photos/banana_smoothie.jpg",
+    "description": "A glass of green smoothie (banana, spinach, Greek yogurt).",
+    "source": "Wikimedia Commons: 'green smoothie ... with spinach, Greek yogurt'",
+    "expected": {
+      "items": [
+        { "name": "green smoothie", "calories": 165, "protein": 11, "carbs": 31, "fat": 1 }
+      ],
+      "totals": { "calories": 165, "protein": 11, "carbs": 31, "fat": 1 }
+    }
+  },
+  {
+    "id": "chicken-jollof",
+    "image": "ground_truth_photos/grilled_chicken_rice.jpg",
+    "description": "Grilled peri chicken with a serving of jollof rice.",
+    "source": "Wikimedia Commons: 'Grilled Peri Chicken with Jollof Rice'",
+    "expected": {
+      "items": [
+        { "name": "grilled chicken", "calories": 250, "protein": 35, "carbs": 0, "fat": 11 },
+        { "name": "jollof rice", "calories": 250, "protein": 6, "carbs": 41, "fat": 8 }
+      ],
+      "totals": { "calories": 500, "protein": 41, "carbs": 41, "fat": 19 }
+    }
+  },
+  {
+    "id": "roast-turkey",
+    "image": "ground_truth_photos/turkey_sandwich.jpg",
+    "description": "Sliced roasted turkey breast on a plate.",
+    "source": "Wikimedia Commons: 'Krůtí prsa' (roast turkey breast)",
+    "expected": {
+      "items": [
+        { "name": "roasted turkey breast", "calories": 210, "protein": 45, "carbs": 0, "fat": 3 }
+      ],
+      "totals": { "calories": 210, "protein": 45, "carbs": 0, "fat": 3 }
+    }
+  },
+  {
+    "id": "pb-toast",
+    "image": "ground_truth_photos/peanut_butter_toast.jpg",
+    "description": "Peanut butter (and marmalade) on toasted bread.",
+    "source": "Wikimedia Commons: 'Peanut butter and marmelade on toasted bagel'",
+    "expected": {
+      "items": [
+        { "name": "toast", "calories": 160, "protein": 6, "carbs": 30, "fat": 2 },
+        { "name": "peanut butter", "calories": 190, "protein": 8, "carbs": 7, "fat": 16 },
+        { "name": "marmalade", "calories": 50, "protein": 0, "carbs": 13, "fat": 0 }
+      ],
+      "totals": { "calories": 400, "protein": 14, "carbs": 50, "fat": 18 }
+    }
+  },
+  {
+    "id": "spaghetti-squash-marinara",
+    "image": "ground_truth_photos/spaghetti_marinara.jpg",
+    "description": "A plate of spaghetti squash strands topped with marinara sauce.",
+    "source": "Wikimedia Commons: 'Spaghetti Squash Marinara'",
+    "expected": {
+      "items": [
+        { "name": "spaghetti squash", "calories": 85, "protein": 2, "carbs": 20, "fat": 1 },
+        { "name": "marinara sauce", "calories": 60, "protein": 2, "carbs": 11, "fat": 2 }
+      ],
+      "totals": { "calories": 145, "protein": 4, "carbs": 31, "fat": 3 }
+    }
+  }
+]

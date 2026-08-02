@@ -6,6 +6,20 @@ export function startOfDay(date) {
   return d;
 }
 
+/**
+ * Normalize any date to a UTC calendar-day anchor using its wall-clock date.
+ *
+ * The mobile client sends dates as local ISO strings without an offset (e.g.
+ * "2026-08-01T22:00:00.000"). Anchoring to the UTC midnight of that wall-clock
+ * date keeps storage, the day-list query, and the unified DailyLog key
+ * consistent regardless of the server's timezone.
+ */
+export function toUtcDay(date) {
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return d;
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+
 export function startOfWeek(date) {
   const d = startOfDay(date);
   const day = d.getUTCDay();

@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../core/api_client.dart';
+import '../models/food_estimate.dart';
 import '../models/macro_entry.dart';
 
 class MacroService {
@@ -19,6 +20,30 @@ class MacroService {
 
   Future<MacroEntry> create(File photo, {String mealType = 'snack'}) async {
     final res = await api.upload('/api/macros', file: photo, fields: {'mealType': mealType});
+    return MacroEntry.fromJson((res as Map)['entry'] as Map<String, dynamic>);
+  }
+
+  Future<List<FoodSearchResult>> searchFoods(String q) async {
+    final res = await api.get('/api/foods/search', query: {'q': q});
+    return ((res as Map)['foods'] as List).map((e) => FoodSearchResult.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<FoodEstimate> estimateFromText(String description, {FoodEstimate? previous, String? correction}) async {
+    final body = <String, dynamic>{
+      'description': description,
+      'previous': ?previous?.toJson(),
+      'correction': ?correction,
+    };
+    final res = await api.post('/api/macros/from-text', body: body);
+    return FoodEstimate.fromJson((res as Map)['estimate'] as Map<String, dynamic>);
+  }
+
+  Future<MacroEntry> createManual({required List<MacroItem> items, required Totals totals, String mealType = 'snack'}) async {
+    final res = await api.post('/api/macros/manual', body: {
+      'items': items.map((e) => e.toJson()).toList(),
+      'totals': totals.toJson(),
+      'mealType': mealType,
+    });
     return MacroEntry.fromJson((res as Map)['entry'] as Map<String, dynamic>);
   }
 

@@ -5,6 +5,7 @@ import 'package:fittrack_ai/core/api_client.dart';
 import 'package:fittrack_ai/models/app_user.dart';
 import 'package:fittrack_ai/screens/auth/auth_screen.dart';
 import 'package:fittrack_ai/screens/dashboard_screen.dart';
+import 'package:fittrack_ai/screens/macros/manual_macro_screen.dart';
 import 'package:fittrack_ai/services/auth_service.dart';
 import 'package:fittrack_ai/services/form_service.dart';
 import 'package:fittrack_ai/services/macro_service.dart';
@@ -75,5 +76,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('FitTrack AI'), findsOneWidget);
+  });
+
+  testWidgets('manual macro screen toggles between search and describe modes', (tester) async {
+    await tester.pumpWidget(_wrap(const ManualMacroScreen()));
+    await tester.pump();
+    expect(find.text('Log meal manually'), findsOneWidget);
+    expect(find.text('Search foods'), findsOneWidget);
+    expect(find.text('Describe meal'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.tap(find.text('Describe meal'));
+    await tester.pump();
+    expect(find.text('Estimate macros'), findsOneWidget);
   });
 }

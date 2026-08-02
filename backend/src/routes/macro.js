@@ -30,6 +30,8 @@ const router = Router();
 router.use(requireAuth);
 
 router.post('/', upload.single('photo'), macroController.createMacro);
+router.post('/from-text', macroController.estimateFromText);
+router.post('/manual', macroController.createManualMacro);
 router.get('/', macroController.listMacros);
 router.get('/:id', macroController.getMacro);
 router.patch('/:id', macroController.updateMacro);
