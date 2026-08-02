@@ -65,7 +65,40 @@ class MockLlmClient {
     this.model = config.model;
   }
 
-  async complete() {
+  async complete({ system = '' } = {}) {
+    if (system.includes('nutrition calculator')) {
+      return {
+        text: JSON.stringify({
+          items: [
+            {
+              name: 'chicken breast, cooked',
+              grams: 200,
+              per100g: { calories: 165, protein: 31, carbs: 0, fat: 3.6 },
+              macros: { calories: 330, protein: 62, carbs: 0, fat: 7 },
+              calculation: '200g x 165 kcal/100g = 330 kcal',
+            },
+            {
+              name: 'olive oil',
+              grams: 14,
+              per100g: { calories: 884, protein: 0, carbs: 0, fat: 100 },
+              macros: { calories: 124, protein: 0, carbs: 0, fat: 14 },
+              calculation: '14g x 884 kcal/100g = 124 kcal',
+            },
+            {
+              name: 'white rice, cooked',
+              grams: 180,
+              per100g: { calories: 130, protein: 2.7, carbs: 28, fat: 0.3 },
+              macros: { calories: 234, protein: 5, carbs: 50, fat: 1 },
+              calculation: '180g x 130 kcal/100g = 234 kcal',
+            },
+          ],
+          totals: { calories: 688, protein: 67, carbs: 50, fat: 22 },
+          unknownItems: [],
+        }),
+        model: 'mock:llm',
+        raw: { mock: true },
+      };
+    }
     return {
       text: 'Mock overview: good session. Keep protein intake high on rest days and your squat depth consistent.',
       model: 'mock:llm',

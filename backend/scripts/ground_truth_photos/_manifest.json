@@ -1,0 +1,113 @@
+[
+  {
+    "dish": "grilled chicken rice",
+    "file": "grilled_chicken_rice.jpg",
+    "size": 199122,
+    "title": "File:Grilled Peri Chicken with Jollof Rice, AirAsia X, 2025 (01).jpg"
+  },
+  {
+    "dish": "oatmeal banana",
+    "file": "oatmeal_banana.jpg",
+    "size": 190976,
+    "title": "File:Banana oatmeal chocolate chip cookies.jpg"
+  },
+  {
+    "dish": "salmon salad avocado",
+    "file": null,
+    "err": "HTTP 429"
+  },
+  {
+    "dish": "scrambled eggs toast",
+    "file": "scrambled_eggs_toast.jpg",
+    "size": 269794,
+    "title": "File:Scrambled-Eggs-And-Tuna-On-Toast-2007.jpg"
+  },
+  {
+    "dish": "peanut butter toast",
+    "file": "peanut_butter_toast.jpg",
+    "size": 405189,
+    "title": "File:Peanut butter and marmelade on toasted 'everything' bagel - Massachusetts.jpg"
+  },
+  {
+    "dish": "greek yogurt granola",
+    "file": null,
+    "err": "HTTP 429"
+  },
+  {
+    "dish": "spaghetti marinara",
+    "file": "spaghetti_marinara.jpg",
+    "size": 71972,
+    "title": "File:Ravioli Marinara.jpg"
+  },
+  {
+    "dish": "fried rice",
+    "file": null,
+    "err": "HTTP 429"
+  },
+  {
+    "dish": "beef burger",
+    "file": "beef_burger.jpg",
+    "size": 284416,
+    "title": "File:NCI Visuals Food Hamburger.jpg"
+  },
+  {
+    "dish": "peanut butter apple",
+    "file": null,
+    "err": "HTTP 429"
+  },
+  {
+    "dish": "banana smoothie",
+    "file": null,
+    "err": "rate limited"
+  },
+  {
+    "dish": "dal tadka",
+    "file": "dal_tadka.jpg",
+    "size": 147293,
+    "title": "File:Tadka Dal.jpg"
+  },
+  {
+    "dish": "paneer butter masala",
+    "file": "paneer_butter_masala.jpg",
+    "size": 348524,
+    "title": "File:Paneer butter masala 2.jpg"
+  },
+  {
+    "dish": "idli sambar",
+    "file": null,
+    "err": "HTTP 429"
+  },
+  {
+    "dish": "cereal milk bowl",
+    "file": "cereal_milk_bowl.jpg",
+    "size": 173506,
+    "title": "File:Froot-Loops-Cereal-Bowl.jpg"
+  },
+  {
+    "dish": "salmon asparagus quinoa",
+    "file": null,
+    "err": "no results"
+  },
+  {
+    "dish": "turkey sandwich",
+    "file": "turkey_sandwich.jpg",
+    "size": 267816,
+    "title": "File:Krůtí prsa.jpg"
+  },
+  {
+    "dish": "chicken tikka",
+    "file": "chicken_tikka.jpg",
+    "size": 371216,
+    "title": "File:Chicken tikka masala.jpg"
+  },
+  {
+    "dish": "tofu stir fry",
+    "file": null,
+    "err": "HTTP 429"
+  },
+  {
+    "dish": "margherita pizza",
+    "file": null,
+    "err": "HTTP 429"
+  }
+]

@@ -58,7 +58,9 @@ export async function getFormSession(req, res, next) {
 }
 
 const COACH_PROMPT = `Write one or two short, direct coaching cues the user can apply on the very next rep.
-Reference the specific deviation by name. Max 40 words. Reply as plain text (no JSON, no quotes).`;
+Reference the specific deviation by name. Max 40 words. Reply as plain text (no JSON, no quotes).
+Give actionable cues only; do not recommend seeing a professional unless the deviation is a
+clear injury risk, and keep any such note to one brief line.`;
 
 export async function coachingLine(req, res, next) {
   try {

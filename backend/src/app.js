@@ -4,6 +4,7 @@ import morgan from 'morgan';
 import path from 'node:path';
 import authRoutes from './routes/auth.js';
 import macroRoutes from './routes/macro.js';
+import foodRoutes from './routes/foods.js';
 import workoutRoutes from './routes/workout.js';
 import formRoutes from './routes/form.js';
 import overviewRoutes from './routes/overview.js';
@@ -21,6 +22,7 @@ export function createApp() {
   app.use('/uploads', express.static(path.resolve('uploads')));
   app.use('/api/auth', authRoutes);
   app.use('/api/macros', macroRoutes);
+  app.use('/api/foods', foodRoutes);
   app.use('/api/workouts', workoutRoutes);
   app.use('/api/form', formRoutes);
   app.use('/api/overview', overviewRoutes);

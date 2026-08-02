@@ -1,0 +1,186 @@
+# FitTrack AI — Validation Report v2
+
+Date: 2026-08-01
+Repo: FitnessApp, main @ 844f9a7 (+ feat/manual-macro-tracking-and-fixes)
+Branch at validation time: feat/manual-macro-tracking-and-fixes
+
+This is the validation-focused follow-up to `docs/REPORT.txt`. It reports what was
+actually measured during the validation & hardening pass, including negative
+results. Claims in the original REPORT.txt that could not be substantiated are
+explicitly called out.
+
+---
+
+## 0. Summary verdict
+
+| Area | Claim in REPORT.txt | Validated? |
+|------|--------------------|------------|
+| Vision macro estimation accuracy | "mean calorie error 26.4% against mock" | **NO** — that was a mock-provider artifact. Real Groq eval: mean 95.8%, median 40.6%, systematic overestimate (+88%). FAIL vs 30% gate. |
+| Local Ollama usability | "real calls to a local Ollama LLM" (overview/form) | **NO for synchronous flows.** llama3.1:latest (default) cold start never completed in 15 min; qwen3:4b describe flow = 16.9 min/call. Node fetch times out at 300s before it finishes. |
+| Real-camera pose accuracy | "rule-engine thresholds … validated" | **NOT VALIDATED** — only synthetic/simulate sequences exist. Needs a physical phone (runbook: docs/physical_device_testing.md). |
+| Backend API, workout logging, manual macros | 37 tests | **YES** — verified in earlier pass. |
+
+---
+
+## 1. Vision provider eval (real)
+
+Provider tested: **Groq** (`qwen/qwen3.6-27b`) — the only real provider credential
+available. Gemini was not tested (no API key).
+
+### Critical finding: the configured Groq vision model was dead
+The app defaulted to `llama-3.2-90b-vision-preview`, which Groq has **decommissioned**
+(all Llama 3.2 vision previews, per Groq's deprecation notices). Any
+`VISION_PROVIDER=groq` request failed with `model_decommissioned`. The current
+Groq vision model is `qwen/qwen3.6-27b` (multimodal, JSON mode).
+**Fix applied:** `backend/src/services/vision/index.js` defaults the Groq vision
+model to `qwen/qwen3.6-27b`, disables its reasoning pass
+(`reasoning_effort: "none"` — thinking mode otherwise consumes the whole token
+budget on `<think>` blocks), and raises `max_tokens` to 2048.
+
+### Ground-truth set
+Expanded from 3 mock cases to **18 real photos** (`backend/scripts/vision_ground_truth_real.json`),
+sourced from Wikimedia Commons (freely licensed) covering varied cuisines
+(Indian, Italian, American fast-food, breakfast, salad, smoothie, etc.).
+Ground truth macros are **recipe/label-based** for the dish named in each photo's
+file title — a documented limitation: the photos were not human-verified to show
+exactly that serving, so per-case errors carry that uncertainty.
+
+### Results (18 cases, Groq qwen/qwen3.6-27b)
+
+Absolute error per macro (mean / median):
+
+| Macro | Mean | Median |
+|-------|------|--------|
+| Calories | **95.8%** | 40.6% |
+| Protein | 98.3% | 37.5% |
+| Carbs | 100.9% | 45.2% |
+| Fat | 157.7% | 83.3% |
+
+- **Systematic bias: +88% mean signed calorie error (overestimation).** The model
+  consistently over-sizes portions. Worst cases: a whole margherita pizza photo
+  estimated at 1200 kcal vs 170 kcal (1-slice ground truth) — genuine portion
+  ambiguity — plus consistent overestimates on curries (paneer 570 vs 410,
+  chicken-tikka 710 vs 350, dal 265 vs 185).
+- Best cases (realistic single-serving plates): vegetable fried rice 350/350 (0%),
+  salmon salad 8.8%, peanut-butter toast 8.8%, cereal bowl 37.9%.
+- Item count: exact match in 9/18.
+- **Gate: FAIL** (mean 95.8% vs 30% threshold).
+- Latency: ~36s per photo (1–37s range), network-bound. Groq vision is fast; the
+  problem is accuracy, not speed.
+
+### Conclusion (vision)
+Accuracy is **not** trustworthy for a demo or resume claim. The model identifies
+dishes reasonably but cannot judge portion size, and it is biased toward
+overestimating. Photo-based macro estimation needs either (a) a reference-scale /
+portion guidance in the prompt and UI (e.g., "compare to a deck-of-cards"), (b) a
+stronger vision model, or (c) to be positioned as an estimate that users must
+correct. The eval harness now reports mean + median + signed bias
+(`backend/scripts/evalVision.js`).
+
+---
+
+## 2. Ollama latency benchmark (Task 2)
+
+Machine: dev laptop, 15.6 GB RAM, **no GPU** (CPU-only inference), sharing RAM/CPU
+with the dev tooling. All measurements are from `backend/scripts/benchmarkLlms.js`.
+
+Measured per-token speeds (from the Ollama server log):
+- Prompt prefill: **11 tokens/s** (2560-token describe prompt took 232 s).
+- Generation: **~4.8 tokens/s** with the machine otherwise idle; **~1.6–1.95 tokens/s**
+  under normal dev load.
+- qwen3 models reason by default: every response starts with a `<think>` block
+  (measured: ~800 extra tokens for the form flow), which inflates latency and
+  output count far beyond the app's requested `max_tokens`.
+
+### Manual-macro "describe" flow (max_tokens=1400)
+- Cold start (model load + prefill + generate): **1016.9 s = 16.9 min** (out: 1400 tokens).
+- Warm run: **1188.8 s = 19.8 min** (the machine was under load; generation was
+  1.6–1.95 tok/s). Prefill is NOT KV-cached between calls (≈ 4 min per call),
+  so warm runs are not meaningfully faster than cold ones on this hardware.
+- The model emits the full 1400-token cap (verbose JSON with per-ingredient math).
+  Note the load sensitivity: describe cold/warm above were measured at load ≈10–20;
+  at load ≈3 the per-token speed roughly triples, so describe would still be
+  **≥ 5 min warm** on this hardware — unusable either way.
+- Node's `fetch` (used by `llm/client.js`) has a hard 300 s headers timeout — so a
+  real app call **errors out before Ollama finishes** even when Ollama would
+  eventually respond. This is a second, independent reason the flow fails with
+  real local Ollama (mock never exposed it).
+
+### Daily overview flow (combined scope)
+Measured (qwen3:4b): cold (model load incl.) **291.6 s = 4.9 min** (744 out tok);
+warm **235.2 s = 3.9 min** (816 out tok, n=1). These were measured at load ≈3.
+Under normal dev load (≈10–20) the same call stretched past **20 min** (see below),
+so local latency is extremely sensitive to machine load: roughly a 4–5x swing.
+
+### Form-coaching note flow (max_tokens=200)
+Measured (qwen3:4b): cold (model load incl.) **441.8 s = 7.4 min**; warm runs
+**40.4–88.5 s** (min=40.4 s, med=88.5 s, max=88.5 s, n=2). Note: qwen3 thinks by
+default, so even a 200-token note costs ~40–90 s warm and ~7 min cold.
+Form is the least-bad local flow, but still far too slow for a synchronous
+in-session coaching cue (the app shows one on every rep cycle).
+
+### Model-size comparison
+- `llama3.1:latest` (8B, the app default): **cold start never completed** in a
+  15-minute observation (5.6 GB model on a machine with <5 GB free RAM → heavy
+  swap). Effectively unusable on this machine.
+- `qwen3:4b` (2.5 GB): the fastest viable local option — but still 3.4×–17× too
+  slow for synchronous use (describe ~17 min, overview ~4 min).
+- `qwen3:8b`, `qwen3:14b`, `deepseek-r1:7b`: strictly slower than qwen3:4b; the
+  14B model (9.3 GB) exceeds available RAM and swaps.
+
+### Recommendation (recorded in docs/decisions.md)
+Latency is **infra-bound** (CPU-only + RAM-limited) far more than model-bound — a
+bigger local model barely changes the conclusion. For synchronous user flows:
+- **Default to a hosted API** for `describe` and `overview` (Groq text models run
+  at 100–500 tokens/s; sub-second to a few seconds).
+- **Keep local Ollama as an opt-in** for privacy-sensitive deployments on
+  adequate hardware (16 GB RAM, GPU recommended), where the same prompts run
+  ~50–100× faster.
+- **Form-coaching notes** are the only borderline-local flow (small output), but
+  still ~1–1.5 min on this machine vs ~1 s hosted — not acceptable synchronously.
+
+---
+
+## 3. Real-camera pose validation (Task 3)
+
+**Not executed — blocked on hardware.** No physical Android device was attached
+(`adb devices` empty). The prior claim stands unvalidated: rule-engine thresholds
+in `frontend/lib/services/pose/rule_engine.dart` are heuristics unit-tested only
+against synthetic sequences.
+
+Deliverables prepared:
+- Full runbook: `docs/physical_device_testing.md` — phone setup (USB debugging,
+  `adb devices`), backend LAN reachability (bind already on all interfaces; use
+  `--dart-define=API_BASE_URL=http://<laptop-ip>:4000`), and the per-exercise
+  good/bad-rep protocol with the expected deviation per deliberate fault.
+- Current thresholds (before/after to be recorded there once data exists) are
+  summarized in `docs/decisions.md`.
+
+---
+
+## 4. What is now PROVEN vs still ASSUMED
+
+Proven:
+- Backend API correctness (37 tests) and the manual-macro + workout fixes (earlier pass).
+- Groq vision model is decommissioned as configured → fixed; real Groq eval runs.
+- Groq vision accuracy is poor (mean 96% cal error, +88% bias) on the 18-photo set.
+- Local Ollama is unusable for synchronous flows on this machine (measured 17-min
+  describe, sub-2-tok/s generation under load, 300-s fetch timeout).
+- Mock-provider "accuracy" numbers from REPORT.txt are meaningless as accuracy
+  claims (they only prove the harness runs).
+
+Assumed / still needs work:
+- Real-camera pose accuracy (rep counting, false pos/neg, tracking failures).
+- Whether a hosted vision model (e.g., Gemini Flash, never tested here) is more
+  accurate than Groq's qwen — untested.
+- Vision accuracy on a larger/cleaner ground-truth set with human-verified photos.
+
+## 5. What I'd fix next (priority order)
+
+1. Switch default LLM for synchronous flows to a hosted endpoint (Groq text is
+   free-tier available); keep Ollama opt-in. This is the difference between the
+   feature working and erroring in real use.
+2. Portion-size problem in vision: add reference-size prompting + a "user
+   confirms/corrects portion" UI step, then re-measure; or retest with Gemini.
+3. Run the physical-device pose protocol (runbook ready) and tune thresholds.
+4. Re-validate with human-verified ground-truth photos.

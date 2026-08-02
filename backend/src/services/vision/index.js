@@ -86,7 +86,7 @@ class GeminiVisionClient {
 class GroqVisionClient {
   constructor(ctx) {
     this.apiKey = ctx?.vision?.apiKey || process.env.GROQ_API_KEY;
-    this.model = ctx?.vision?.model || process.env.GROQ_VISION_MODEL || 'llama-3.2-90b-vision-preview';
+    this.model = ctx?.vision?.model || process.env.GROQ_VISION_MODEL || 'qwen/qwen3.6-27b';
     this.name = `groq:${this.model}`;
   }
 
@@ -95,7 +95,8 @@ class GroqVisionClient {
     const body = {
       model: this.model,
       temperature: 0.2,
-      max_tokens: 1024,
+      max_tokens: 2048,
+      ...(this.model.includes('qwen') ? { reasoning_effort: 'none' } : {}),
       messages: [
         {
           role: 'user',
