@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { MacroEntry } from '../models/MacroEntry.js';
-import { createVisionClient } from '../services/vision/index.js';
+import { createVisionClient, normalizeConfidence } from '../services/vision/index.js';
 import { attachMacro } from '../services/dailyLogService.js';
 
 export const PHOTO_DIR = process.env.PHOTO_DIR || path.resolve('uploads');
@@ -22,6 +22,7 @@ export async function processPhotoJob(job) {
 
   entry.items = json.items || [];
   entry.totals = json.totals || {};
+  entry.confidence = normalizeConfidence(json);
   entry.rawLLMResponse = json;
   entry.rawLLMModel = model;
   await entry.save();

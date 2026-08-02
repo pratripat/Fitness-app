@@ -1,5 +1,6 @@
 import { createLlmClient, parseJsonLlm } from './llm/client.js';
 import { loadFoods } from './foodDb.js';
+import { normalizeConfidence } from './vision/index.js';
 
 const SYSTEM = `You are a meticulous nutrition calculator. You are given a user's description of a
 homemade meal and a list of generic foods with per-100g macros. Estimate the macros
@@ -112,6 +113,7 @@ export function normalizeEstimate(json, result) {
       fat: pick(totalsRaw, itemTotals.fat, 'fat'),
     },
     unknownItems: Array.isArray(json?.unknownItems) ? json.unknownItems.map(String) : [],
+    confidence: normalizeConfidence(json),
     model: result.model,
   };
 }

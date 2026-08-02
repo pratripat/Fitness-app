@@ -8,19 +8,25 @@ ground-truth set (2026-08-02):
 
 | Metric (18 real photos) | Groq `qwen/qwen3.6-27b` | Gemini `gemini-3.1-flash-lite` |
 |-------------------------|-------------------------|-------------------------------|
-| Mean calorie error | 95.8% | **73.0%** |
-| Median calorie error | 40.6% | **40.0%** |
-| Signed calorie bias | +88% (over) | **+65.5%** (over) |
-| Mean protein / carbs / fat error | 98.3% / 100.9% / 157.7% | **62.3% / 84.0% / 80.8%** |
-| Item-count exact match | 9/18 | 9/18 |
+| Mean calorie error | 81.4% | **53.3%** |
+| Median calorie error | 40.6% | **29.7%** |
+| Signed calorie bias | +72% (over) | **+43%** (over) |
+| Mean protein / carbs / fat error | 60.0% / 139.2% / 99.7% | **50.8% / 60.4% / 72.9%** |
+| Item-count exact match | 11/18 | 9/18 |
 | Latency per photo | ~36 s | **~2.7 s** |
 | Accuracy gate (≤30%) | FAIL | FAIL |
 
+Numbers are after the Pass-4 portion-reference prompt (v3 baselines: mean calorie
+error 95.8% / 73.0%, bias +88% / +65.5% — see `docs/REPORT_v3.txt`).
+
 Chosen: **Gemini as the default** — it beat Groq on every macro metric, is ~13x
 faster, and supports native JSON mode. **But the accuracy problem is NOT fixed by
-model choice**: both fail the 30% gate and both systematically overestimate
-portions (+66% / +88% bias). Users must confirm/correct AI estimates before
-saving; a portion-reference prompt + UI is the next step.
+model choice or by prompting**: both still fail the 30% gate and both
+systematically overestimate portions (+43% / +72% bias). Since Pass 4 the app
+therefore (a) prompts the model for reference scales and a
+`confidence: { level, reason }` signal and (b) surfaces it: uncertain estimates
+are flagged on the confirm screen and corrected with one-tap serving-size scaling
+(0.5x–2x). Users must confirm/correct AI estimates before saving.
 
 ### Gemini model availability (2026-08-02, new-user free account)
 - `gemini-2.5-flash` / `gemini-2.5-flash-lite`: **404 "no longer available to new
@@ -33,7 +39,7 @@ saving; a portion-reference prompt + UI is the next step.
   it sends `reasoning_effort: "none"` + `max_tokens: 2048` (thinking mode breaks
   JSON output).
 - A `mock` provider returns a canned meal so tests and demos run with no API key.
-- Details in `docs/REPORT_v3.txt`.
+- Details in `docs/REPORT_v3.txt` and `docs/REPORT_v4.txt`.
 
 ## Text LLM: Groq by default, local Ollama as explicit opt-in
 

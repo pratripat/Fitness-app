@@ -75,5 +75,8 @@ cd backend && VISION_PROVIDER=mock node scripts/evalVision.js
 - Vision with `VISION_PROVIDER=mock` returns a canned 500 kcal meal so the macro
   flow works with no API key.
 - Vision accuracy is validated against 18 real photos in
-  `docs/REPORT_v3.txt` — both Gemini and Groq overestimate portions; users should
-  confirm/correct AI estimates before saving.
+  `docs/REPORT_v3.txt` and `docs/REPORT_v4.txt` — both Gemini and Groq
+  overestimate portions. Since v4 the app flags uncertain estimates
+  (`uncertain_portion` / `uncertain_dish`) and offers one-tap serving-size
+  scaling (0.5x–2x) on the confirm screen; users should still confirm/correct
+  AI estimates before saving.

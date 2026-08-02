@@ -1,0 +1,105 @@
+# FitTrack AI — Pass 4 Report: Portion-Reference Prompting + Confirm/Correct UX
+
+Status: complete. Date: 2026-08-02. Branch: `feat/manual-macro-tracking-and-fixes`.
+
+## 1. What changed
+
+Two-part improvement to the photo macro-estimate flow, aimed at the dominant
+error source found in Pass 3 (portion-size estimation, not food identification):
+
+### 1a. Vision prompt now teaches reference scales (backend)
+
+`backend/src/services/vision/index.js` now exports a single `MEAL_PROMPT` used by
+the Gemini and Groq vision clients. The prompt now tells the model:
+
+- Reference-size anchors: hand, fork/spoon, coin, dinner plate (~25–27 cm),
+  cereal bowl (~250–350 ml) — never assume a "generous" default portion.
+- Common failure modes explicitly called out: a whole pizza or shared platter is
+  not a single serving; deep curry/bowl dishes are routinely overestimated by
+  30–100%; toast/cereal/salad should stay at normal single-portion sizes.
+- Totals MUST equal the sum of the items.
+- Non-food photos return `items: []` with `uncertain_dish`.
+
+### 1b. Model confidence signal (backend + frontend)
+
+The model now returns `confidence: { level, reason }` where `level` is one of
+`confident | uncertain_portion | uncertain_dish`.
+
+- Normalized in `normalizeConfidence()` (vision service), carried through
+  `photoWorker` into the `MacroEntry` model (new `confidence` subdocument) and
+  through `normalizeEstimate()` for text-mode estimates; missing/bogus values
+  default to `confident`.
+- Exposed via `toPublic()` so the app receives it.
+
+### 1c. Confirm/correct UX (frontend)
+
+- `macro_confirm_screen.dart`: when the estimate is `uncertain_portion`, a
+  notice prompts the user to sanity-check the amount; `uncertain_dish` prompts
+  them to check the items. A **serving-size control** (0.5x / 1x / 1.5x / 2x /
+  custom) proportionally rescales all totals with one tap, seeded from the
+  current (effective) estimate; manual edits switch to "custom".
+- `add_macro_screen.dart`: a dismissible photo tip ("shoot from above, include
+  something for scale") that disappears forever once dismissed or after 2 shows
+  (`shared_preferences`), so it never nags.
+
+## 2. Evaluation (same 18-photo set as v3)
+
+Prompt-only change; totals compared against `vision_ground_truth_real.json`.
+
+| Metric (calories)      | v3 Gemini | v4 Gemini | v3 Groq | v4 Groq |
+|------------------------|-----------|-----------|---------|---------|
+| Mean abs error         | 73.0%     | **53.3%** | 95.8%   | **81.4%** |
+| Median abs error       | 40.0%     | **29.7%** | 40.6%   | 40.6%   |
+| Signed bias (+=over)   | +65.5%    | **+43.0%**| +88.0%  | **+72.1%** |
+| Item-count exact match | 9/18      | 9/18      | 9/18    | **11/18** |
+
+Verbal assessments now say e.g. "normal serving" for the previously-missed
+`pb-toast` and `cereal-bowl`, and single-slice framing for pizza — but pizza
+remains badly wrong (850 vs 170 Gemini; 1200 vs 170 Groq).
+
+Threshold: ≤30% mean error. Both providers still FAIL.
+
+## 3. Honest verdict
+
+The prompt change is a **real, meaningful improvement** but the problem is not
+solved:
+
+- Gemini: mean error down ~20 pts (73% → 53%), median below 30%, signed bias cut
+  by a third. This clears the "meaningful" bar set in Pass 3.
+- Groq: mean error down ~14 pts (96% → 81%), items up 9/18 → 11/18. Meaningful
+  but the largest errors remain (pizza, smoothies, turkey).
+- Neither provider passes the 30% gate from prompting alone.
+
+Portion-size estimation from a single photo is genuinely hard for both model
+families. The remaining path to a usable product is the **confirm/correct UX**,
+which is the second half of this change: the app now tells the user when the
+model is unsure and lets them fix the serving size in one tap. That benefit
+cannot be measured on the eval set (no simulator/device available in this
+environment), so readiness is: *acceptable for a beta with visible uncertainty
+and mandatory human confirmation; not trustworthy for unattended logging.*
+
+Residual risk: the confidence field's own accuracy is unverified — a model that
+is wrong and confident is worse than one that is uncertain.
+
+## 4. Test status
+
+- Backend: 41/41 pass (added confidence normalization + photo-entry persistence
+  tests).
+- Frontend: 24/24 pass (added serving-size chip + uncertainty notice widget
+  tests); `flutter analyze` clean.
+- Eval harness unchanged (18 photos, real providers, `--pace` to stay inside
+  Groq rate limits).
+
+## 5. Config / provider notes (unchanged from v3)
+
+- Text: Groq `llama-3.3-70b-versatile` by default (`LLM_PROVIDER=groq`);
+  Ollama opt-in.
+- Vision: Gemini `gemini-3.1-flash-lite` by default; Groq
+  `qwen/qwen3.6-27b` via `VISION_PROVIDER=groq`. Gemini 2.5/3.5-flash are not
+  available/rate-viable (see REPORT_v3).
+- Real keys remain in gitignored `backend/.env`; `.env.example` has none.
+
+## 6. Open items (out of scope this pass)
+
+- Real-device validation of the confirm screen (no physical device / simulator).
+- Verifying that `uncertain_*` flags are accurate enough to drive UX reliably.

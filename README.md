@@ -29,9 +29,11 @@ Full build report: `docs/REPORT.txt`.
 - **Queues**: Redis + BullMQ (`fittrack-photo`, `fittrack-overview` workers).
 - **AI**: provider-agnostic LLM/vision layer.
   - Vision (meal photos): **Gemini `gemini-3.1-flash-lite`** (default) or **Groq**
-    (`qwen/qwen3.6-27b`); `mock` for tests. On the 18-photo real eval Gemini beat
-    Groq on every macro (mean calorie error 73% vs 96%) but still fails the 30%
-    accuracy gate — see `docs/REPORT_v3.txt`.
+    (`qwen/qwen3.6-27b`); `mock` for tests. On the 18-photo real eval Gemini still
+    beats Groq (mean calorie error 53% vs 81% after v4's portion-reference
+    prompting) but both fail the 30% accuracy gate — so the app surfaces model
+    uncertainty (`uncertain_portion`/`uncertain_dish`) and one-tap serving-size
+    correction on the confirm screen. See `docs/REPORT_v4.txt`.
   - Text LLM (describe/overviews/form coaching): **Groq by default**
     (`llama-3.3-70b-versatile`), measured sub-2s per flow. Any other
     OpenAI-compatible endpoint works via `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`.

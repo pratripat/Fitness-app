@@ -124,4 +124,40 @@ describe('manual macro tracking (food search + LLM estimate)', () => {
     );
     assert.equal(got.totals.calories, 234);
   });
+
+  test('normalizeEstimate carries a valid confidence and defaults otherwise', () => {
+    const flagged = normalizeEstimate(
+      {
+        items: [{ name: 'rice', grams: 180, per100g: { calories: 130, protein: 2.7, carbs: 28, fat: 0.3 }, macros: { calories: 234, protein: 5, carbs: 50, fat: 1 } }],
+        totals: { calories: 234, protein: 5, carbs: 50, fat: 1 },
+        confidence: { level: 'uncertain_portion', reason: 'deep curry bowl' },
+      },
+      { model: 'test-model' }
+    );
+    assert.deepEqual(flagged.confidence, { level: 'uncertain_portion', reason: 'deep curry bowl' });
+
+    const missing = normalizeEstimate(
+      { items: [], totals: { calories: 0 }, confidence: { level: 'bogus' } },
+      { model: 'test-model' }
+    );
+    assert.deepEqual(missing.confidence, { level: 'confident', reason: '' });
+  });
+
+  test('photo estimate persists confidence on the entry (mock vision)', async () => {
+    const res = await request
+      .post('/api/macros')
+      .set(auth())
+      .attach('photo', Buffer.from('fake-image-bytes'), 'meal.jpg');
+    assert.equal(res.status, 201);
+    const pendingId = res.body.entry.id;
+    const entry = await MacroEntry.findById(pendingId);
+    assert.ok(entry);
+    assert.ok(entry.confidence);
+    assert.equal(['confident', 'uncertain_portion', 'uncertain_dish'].includes(entry.confidence.level), true);
+
+    const publicEntry = await request.get(`/api/macros/${pendingId}`).set(auth());
+    assert.equal(publicEntry.status, 200);
+    assert.ok('confidence' in publicEntry.body.entry);
+    assert.ok('level' in publicEntry.body.entry.confidence);
+  });
 });
