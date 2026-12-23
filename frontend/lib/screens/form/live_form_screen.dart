@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/form_session.dart';
 import '../../services/form_service.dart';
@@ -30,6 +31,7 @@ class LiveFormScreen extends StatefulWidget {
 class _LiveFormScreenState extends State<LiveFormScreen> {
   CameraController? _camera;
   bool _cameraOk = false;
+  bool _frontCamera = false;
   bool _simulate = false;
   Timer? _simTimer;
   bool _processing = false;
@@ -63,7 +65,10 @@ class _LiveFormScreenState extends State<LiveFormScreen> {
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) throw Exception('no cameras');
-      final cam = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front, orElse: () => cameras.first);
+      // Prefer the back camera: pose metrics (torso/shin lean, back rounding)
+      // need a side view of the body, which the selfie camera cannot provide.
+      final cam = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.back, orElse: () => cameras.first);
+      _frontCamera = cam.lensDirection == CameraLensDirection.front;
       _camera = CameraController(cam, ResolutionPreset.low, enableAudio: false);
       await _camera!.initialize();
       await _camera!.startImageStream(_onFrame);
@@ -92,7 +97,7 @@ class _LiveFormScreenState extends State<LiveFormScreen> {
         width: nv21.width,
         height: nv21.height,
         isNv21: true,
-        rotationDegrees: 0,
+        rotationDegrees: _rotationDegrees(),
       );
       _processPose(pose);
     } catch (e) {
@@ -100,6 +105,33 @@ class _LiveFormScreenState extends State<LiveFormScreen> {
     } finally {
       _processing = false;
     }
+  }
+
+  /// Clockwise rotation (degrees) that makes the camera frame upright for
+  /// ML Kit, from the sensor orientation and the device's current rotation.
+  /// Without this the landmark coordinates (and the "from vertical/
+  /// horizontal" posture metrics) are in the rotated sensor frame.
+  int _rotationDegrees() {
+    final cam = _camera;
+    if (cam == null || !cam.value.isInitialized) return 0;
+    var deviceDeg = 0;
+    switch (cam.value.deviceOrientation) {
+      case DeviceOrientation.portraitUp:
+        deviceDeg = 0;
+        break;
+      case DeviceOrientation.landscapeLeft:
+        deviceDeg = 90;
+        break;
+      case DeviceOrientation.portraitDown:
+        deviceDeg = 180;
+        break;
+      case DeviceOrientation.landscapeRight:
+        deviceDeg = 270;
+        break;
+    }
+    final sensor = cam.description.sensorOrientation;
+    final isFront = cam.description.lensDirection == CameraLensDirection.front;
+    return isFront ? (sensor + deviceDeg) % 360 : (sensor - deviceDeg + 360) % 360;
   }
 
   void _processPose(PoseData? pose) {
@@ -282,7 +314,7 @@ class _LiveFormScreenState extends State<LiveFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final overlay = PoseOverlay(landmarks: _lastPose);
+    final overlay = PoseOverlay(landmarks: _lastPose, mirrored: _frontCamera);
     return Scaffold(
       appBar: AppBar(title: Text(_titleCase(widget.exercise))),
       body: Column(
@@ -292,11 +324,14 @@ class _LiveFormScreenState extends State<LiveFormScreen> {
               fit: StackFit.expand,
               children: [
                 if (_cameraOk && !_simulate)
-                  _camera!.buildPreview()
+                  CameraPreview(
+                    _camera!,
+                    child: overlay, // same AspectRatio box as the preview => aligned
+                  )
                 else
                   Container(color: Colors.black, child: Center(child: Text('Camera preview unavailable', style: TextStyle(color: Colors.white54)))),
                 if (_simulate) Container(color: Colors.black26),
-                overlay,
+                if (_simulate) overlay,
                 Positioned(
                   left: 8,
                   bottom: 8,

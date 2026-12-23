@@ -85,6 +85,7 @@ class RepTracker {
   double _minVal = 1e9;
   double _lastRepValue = double.infinity;
   bool _inProgress = false;
+  bool _recoveredFromLastRep = true;
 
   double _minKnee = 180, _minHip = 180, _maxKnee = 0;
   double _maxElbow = 0, _minElbow = 180;
@@ -111,10 +112,14 @@ class RepTracker {
       // Local trough detected (descent followed by ascent).
       final drop = _peak - _minVal;
       final enoughRange = drop >= _minDrop && _minVal > _minValue;
-      final farEnoughFromLastRep = (_minVal - _lastRepValue).abs() > _minDrop;
+      // A trough is a fresh rep only if the driver has recovered well above the
+      // last counted trough since then. Otherwise consistent-depth consecutive
+      // reps (the normal case on a real camera) would never count.
+      final freshRep = _lastRepValue == double.infinity || _recoveredFromLastRep;
       _falling = false;
-      if (enoughRange && farEnoughFromLastRep) {
+      if (enoughRange && freshRep) {
         _lastRepValue = _minVal;
+        _recoveredFromLastRep = false;
         _peak = v;
         _minVal = v;
         _prevValue = v;
@@ -127,8 +132,15 @@ class RepTracker {
       if (!_falling) {
         _falling = true;
         _peak = _prevValue;
+        _minVal = v; // start this descent's min from its own first frame
       }
       _minVal = min(_minVal, v);
+    }
+
+    // Rising well above the last counted trough marks the end of the previous
+    // rep's recovery, so a later descent is a fresh rep, not a bottom bounce.
+    if (v > _lastRepValue + _minDrop) {
+      _recoveredFromLastRep = true;
     }
 
     _prevValue = v;

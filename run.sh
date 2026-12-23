@@ -17,7 +17,7 @@
 #   --backend-only   start infra + backend, skip the Flutter app
 #   --skip-android   do not install the Android SDK (requires a pre-installed one)
 #   --with-ollama    install/start local Ollama (opt-in; needs LLM_PROVIDER=ollama)
-#   --keep-running   leave backend/infra running after app exits (default: shutdown)
+#   --keep-running   accepted for compatibility; backend/infra now always stay up
 #   -h, --help       show this help
 #
 # Re-running is safe: existing installs and already-running services are detected
@@ -299,7 +299,9 @@ if is_running "src/server.js"; then
 else
   log "starting backend on :4000 (log: $DATA_DIR/backend.log)..."
   cd "$REPO_ROOT/backend"
-  nohup npm start >"$DATA_DIR/backend.log" 2>&1 &
+  # setsid detaches the backend into its own session so it survives the run.sh
+  # shell (and any later flutter run exit) instead of being torn down with it.
+  setsid nohup npm start >"$DATA_DIR/backend.log" 2>&1 < /dev/null &
   for _ in $(seq 1 30); do
     if curl -fsS "$BACKEND_URL/api/health" >/dev/null 2>&1; then break; fi
     sleep 1
@@ -314,7 +316,7 @@ fi
 # ---------------------------------------------------------------------------
 if [ "$MODE" = "backend" ]; then
   log "backend-only mode. MongoDB, Redis and the API are up."
-  log "stopping nothing (--keep-running not set); to stop: pkill -f src/server.js"
+  log "backend stays running; stop it with: pkill -f 'node src/server.js'"
   exit 0
 fi
 
@@ -327,6 +329,9 @@ if [ "$SKIP_ANDROID" -eq 0 ] && ! have adb; then
 fi
 if [ "$SKIP_ANDROID" -eq 0 ]; then
   adb start-server >/dev/null 2>&1 || true
+  # Physical devices reach the host backend through adb reverse; without this,
+  # the app's 127.0.0.1:4000 points at the phone itself and login fails.
+  adb reverse tcp:4000 tcp:4000 >/dev/null 2>&1 || true
 fi
 
 if ! ensure_device; then
@@ -340,18 +345,28 @@ if ! ensure_device; then
 fi
 
 FLUTTER_DEVICE=""
+API_DEFINE=""
 if [ "$(adb devices | grep -cE '^[a-zA-Z0-9._-]+\s+device')" -eq 1 ]; then
-  FLUTTER_DEVICE="-d $(adb devices | grep -E '^[a-zA-Z0-9._-]+\s+device' | head -1 | cut -f1)"
+  DEVICE_SERIAL="$(adb devices | grep -E '^[a-zA-Z0-9._-]+\s+device' | head -1 | cut -f1)"
+  FLUTTER_DEVICE="-d $DEVICE_SERIAL"
+  # The emulator reaches the host via 10.0.2.2; a physical device reaches it
+  # via 127.0.0.1 through the adb reverse set up above.
+  if echo "$DEVICE_SERIAL" | grep -qE '^emulator-[0-9]+$|^localhost:[0-9]+$'; then
+    API_DEFINE="--dart-define=API_BASE_URL=http://10.0.2.2:4000"
+  else
+    API_DEFINE="--dart-define=API_BASE_URL=http://127.0.0.1:4000"
+  fi
 fi
 
 log "launching Flutter app on Android device/emulator..."
-flutter run $FLUTTER_DEVICE
+flutter run $FLUTTER_DEVICE $API_DEFINE
 
 # ---------------------------------------------------------------------------
 # 12. Teardown
 # ---------------------------------------------------------------------------
-if [ "$KEEP_RUNNING" -eq 0 ]; then
-  log "stopping backend..."
-  pkill -f "src/server.js" 2>/dev/null || true
-fi
+# The backend deliberately stays up after the app exits: the installed app on
+# the phone keeps talking to it (and curl works), so killing it here is what
+# made the backend appear to "not stay up". Stop it later with:
+#   pkill -f "node src/server.js"
+log "backend left running on :4000 (stop it with: pkill -f 'node src/server.js')"
 ok "done."
